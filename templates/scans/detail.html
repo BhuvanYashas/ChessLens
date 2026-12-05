@@ -1,0 +1,101 @@
+{% extends "scans/base.html" %}
+{% block title %}Scan #{{ scan.pk }} — ChessLens{% endblock %}
+{% block content %}
+<div class="detail-header">
+  <div>
+    <div class="eyebrow">Scan result</div>
+    <h1>Scan #{{ scan.pk }}</h1>
+    <p>Created {{ scan.created_at|date:"M j, Y, g:i A" }} · <span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span></p>
+  </div>
+  <div class="detail-actions">
+    <a class="btn btn-secondary" href="{% url 'home' %}">New scan</a>
+    <a class="btn btn-secondary" href="{% url 'scan_list' %}">All scans</a>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Source image</h2>
+      <p>The uploaded board photo.</p>
+    </div>
+    <div class="panel-body">
+      {% if scan.image %}
+        <img class="scan-image" src="{{ scan.image.url }}" alt="Uploaded board scan">
+      {% else %}
+        <div class="empty">No image available.</div>
+      {% endif %}
+
+      <div class="board-wrap">
+        <div class="field-label" style="margin-top:0;">Board preview</div>
+        <div class="board" data-fen-board data-fen="{{ scan.fen }}"></div>
+        <div class="board-caption">Rendered from FEN. Verify the position before trusting the analysis.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>Analysis</h2>
+      <p>Parsed position and engine output.</p>
+    </div>
+    <div class="panel-body">
+      {% if scan.status == "failed" and scan.error_message %}
+        <div class="error-box" style="margin-bottom:20px;"><strong>Scan failed:</strong> {{ scan.error_message }}</div>
+      {% endif %}
+
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="label">Best move</div>
+          <div class="value good">{{ scan.best_move|default:"—" }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Evaluation</div>
+          <div class="value">{{ scan.evaluation|default:"—" }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Side to move</div>
+          <div class="value">{% if scan.side_to_move == "w" %}White{% else %}Black{% endif %}</div>
+        </div>
+      </div>
+
+      <div class="kv">
+        <div class="kv-row">
+          <div class="kv-label">FEN</div>
+          <div class="kv-value">{% if scan.fen %}<div class="fen-box" id="fenText">{{ scan.fen }}</div>{% else %}<span class="muted">No FEN generated.</span>{% endif %}</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-label">Status</div>
+          <div class="kv-value"><span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span></div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-label">Created</div>
+          <div class="kv-value">{{ scan.created_at|date:"F j, Y, g:i:s A" }}</div>
+        </div>
+      </div>
+
+      {% if scan.fen %}
+      <div style="margin-top:22px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-secondary" type="button" id="copyFen">Copy FEN</button>
+        <a class="btn btn-secondary" href="https://lichess.org/analysis/{{ scan.fen|urlencode }}" target="_blank" rel="noopener">Open in Lichess</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const btn = document.getElementById('copyFen');
+  const fen = document.getElementById('fenText');
+  if (btn && fen) {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(fen.textContent.trim());
+        btn.textContent = 'Copied';
+        setTimeout(() => btn.textContent = 'Copy FEN', 1200);
+      } catch (e) { btn.textContent = 'Copy failed'; }
+    });
+  }
+</script>
+{% endblock %}

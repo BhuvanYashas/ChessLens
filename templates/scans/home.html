@@ -1,0 +1,103 @@
+{% extends "scans/base.html" %}
+{% block title %}ChessLens — Scan a board{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <div class="eyebrow">Position scanner</div>
+    <h1>Turn a board photo into a <span class="accent">playable position.</span></h1>
+  </div>
+  <p>Upload a chessboard image. ChessLens extracts the position, builds a FEN, and runs a Stockfish analysis so you can see what to do next.</p>
+</section>
+
+<div class="grid">
+  <section class="panel">
+    <div class="panel-header">
+      <h2>New scan</h2>
+      <p>Upload a clear, top-down photo of the board.</p>
+    </div>
+    <div class="panel-body">
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <label class="upload-area" for="id_image">
+          <div class="upload-icon">⬆</div>
+          <strong>Choose a board image</strong>
+          <span>PNG or JPG. Flat angle and good lighting work best.</span>
+          {{ form.image }}
+          <div class="file-name" id="fileName"></div>
+        </label>
+        {% if form.image.errors %}<div class="error-box" style="margin-top:12px;">{{ form.image.errors }}</div>{% endif %}
+
+        <label class="field-label">Side to move</label>
+        <div class="radio-group">
+          {% for radio in form.side_to_move %}
+            <div class="radio-pill">
+              {{ radio.tag }}
+              <label for="{{ radio.id_for_label }}"><span class="dot"></span>{{ radio.choice_label }}</label>
+            </div>
+          {% endfor %}
+        </div>
+        {% if form.side_to_move.errors %}<div class="error-box" style="margin-top:12px;">{{ form.side_to_move.errors }}</div>{% endif %}
+
+        <button type="submit" class="btn btn-primary">Scan &amp; Analyze</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <h2>How it works</h2>
+      <p>From photo to engine insight in three steps.</p>
+    </div>
+    <div class="panel-body">
+      <ol class="steps">
+        <li>
+          <div class="step-num">1</div>
+          <div>
+            <strong>Upload</strong>
+            <p>Select a board image and tell ChessLens whose turn it is.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">2</div>
+          <div>
+            <strong>Parse to FEN</strong>
+            <p>The image is parsed into a position and converted to Forsyth–Edwards Notation.</p>
+          </div>
+        </li>
+        <li>
+          <div class="step-num">3</div>
+          <div>
+            <strong>Analyze</strong>
+            <p>Stockfish evaluates the position and suggests the best move.</p>
+          </div>
+        </li>
+      </ol>
+      <div class="note"><strong>Tip:</strong> For best results, crop the photo to the board and avoid heavy shadows or tilted angles.</div>
+
+      {% if recent %}
+      <div style="margin-top:28px;">
+        <div class="field-label" style="margin-top:0;">Recent scans</div>
+        <div class="recent-list">
+          {% for scan in recent %}
+            <a class="recent-item" href="{% url 'scan_detail' scan.pk %}">
+              <div>
+                <div style="font-weight:700;">Scan #{{ scan.pk }}</div>
+                <div class="recent-meta">{{ scan.created_at|date:"M j, Y, g:i A" }}</div>
+              </div>
+              <span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const input = document.getElementById('id_image');
+  const out = document.getElementById('fileName');
+  if (input && out) input.addEventListener('change', () => { out.textContent = input.files[0] ? input.files[0].name : ''; });
+</script>
+{% endblock %}
