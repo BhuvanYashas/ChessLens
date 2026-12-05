@@ -1,0 +1,285 @@
+{% extends "admin/login.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    body.login {
+      background: #111111 !important;
+      min-height: 100vh;
+      background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0) !important;
+      background-size: 24px 24px !important;
+    }
+    body.login #container {
+      width: min(520px, calc(100% - 48px));
+      min-width: 0;
+      margin: 0 auto;
+      padding: 56px 0 40px;
+      background: transparent;
+      border: none;
+      perspective: 1000px;
+    }
+    /* Hide the default outside header; branding is moved inside the card */
+    body.login #header {
+      display: none !important;
+    }
+    body.login #content {
+      position: relative;
+      padding: 34px 32px 28px;
+      background: #18181b !important;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 30px -10px rgba(0,0,0,0.8);
+      overflow: hidden;
+      transform-style: preserve-3d;
+      transition: transform 180ms ease, border-color 180ms ease;
+      will-change: transform;
+    }
+    body.login #content::before {
+      content: '';
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      left: var(--mouse-x, 50%);
+      top: var(--mouse-y, 50%);
+      z-index: 0;
+      pointer-events: none;
+      border-radius: 50%;
+      background: rgba(159, 211, 166, 0.05);
+      filter: blur(60px);
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+    body.login #content:hover::before { opacity: 1; }
+    body.login #content > * { position: relative; z-index: 1; }
+    body.login #content:hover { border-color: rgba(255,255,255,0.18); }
+
+    .login-card-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      margin-bottom: 26px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .login-brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .login-brand-mark {
+      width: 52px;
+      height: 52px;
+      display: inline-grid;
+      place-items: center;
+      border-radius: 14px;
+      background: #1d1d21;
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #9fd3a6;
+      font-size: 28px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 30px -10px rgba(0,0,0,0.8);
+      animation: login-float 3.6s ease-in-out infinite;
+    }
+    .login-wordmark {
+      margin: 0;
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      color: #f3f0e8;
+      letter-spacing: -0.01em;
+    }
+    .login-subtitle {
+      margin: 0;
+      color: #8b9a93;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.95rem;
+      text-align: center;
+    }
+    @keyframes login-float {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+      100% { transform: translateY(0px); }
+    }
+
+    body.login #content-main { width: 100%; }
+    body.login .form-row {
+      padding: 10px 0;
+      border-bottom: none;
+      float: none;
+    }
+    body.login .form-row label {
+      display: block;
+      margin-bottom: 8px;
+      color: #d7e2db !important;
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    /* Premium input fields */
+    body.login .form-row input[type="text"],
+    body.login .form-row input[type="password"] {
+      width: 100% !important;
+      height: 48px;
+      box-sizing: border-box;
+      padding: 12px 16px !important;
+      background-color: #000000 !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255,255,255,0.1) !important;
+      border-radius: 8px !important;
+      font-size: 0.95rem;
+      line-height: 1.2;
+      font-family: 'Inter', system-ui, sans-serif;
+      outline: none !important;
+      box-shadow: none;
+      appearance: none;
+      -webkit-appearance: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+    body.login .form-row input[type="text"]:focus,
+    body.login .form-row input[type="password"]:focus {
+      border-color: #9fd3a6 !important;
+      outline: none !important;
+      box-shadow: 0 0 10px rgba(159, 211, 166, 0.2) !important;
+    }
+    body.login .form-row input[type="text"]::placeholder,
+    body.login .form-row input[type="password"]::placeholder {
+      color: #6f7a75;
+    }
+
+    body.login .submit-row {
+      padding: 20px 0 0;
+      margin: 0;
+      background: transparent;
+      border: none;
+      text-align: left;
+    }
+    @keyframes login-button-pulse {
+      0% { box-shadow: 0 0 10px rgba(159, 211, 166, 0.12), inset 0 1px 0 rgba(255,255,255,0.2); }
+      50% { box-shadow: 0 0 22px rgba(159, 211, 166, 0.32), inset 0 1px 0 rgba(255,255,255,0.28); }
+      100% { box-shadow: 0 0 10px rgba(159, 211, 166, 0.12), inset 0 1px 0 rgba(255,255,255,0.2); }
+    }
+    body.login .submit-row input[type="submit"] {
+      width: 100%;
+      padding: 13px 18px !important;
+      background: #9fd3a6 !important;
+      color: #102018 !important;
+      border: 1px solid #7fb888 !important;
+      border-radius: 10px !important;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(159, 211, 166, 0.2), inset 0 1px 0 rgba(255,255,255,0.2) !important;
+      animation: login-button-pulse 2.8s ease-in-out infinite;
+      text-transform: none;
+    }
+    body.login .submit-row input[type="submit"]:hover {
+      background: #b6dfbb !important;
+      animation: none;
+      box-shadow: 0 0 26px rgba(159, 211, 166, 0.38), inset 0 1px 0 rgba(255,255,255,0.3) !important;
+    }
+    body.login .errornote {
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    #footer { padding: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .login-brand-mark, body.login .submit-row input[type="submit"] { animation: none !important; }
+      body.login #content { transform: none !important; }
+      body.login #content::before { opacity: 0 !important; }
+    }
+  </style>
+{% endblock %}
+
+{% block branding %}{% endblock %}
+
+{% block content %}
+<div class="login-card-brand">
+  <div class="login-brand-lockup">
+    <span class="login-brand-mark">♞</span>
+    <p class="login-wordmark">ChessLens</p>
+  </div>
+  <p class="login-subtitle">Sign in to manage scans and positions.</p>
+</div>
+
+{% if form.errors and not form.non_field_errors %}
+<p class="errornote">
+{% blocktranslate count counter=form.errors.items|length %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}
+</p>
+{% endif %}
+
+{% if form.non_field_errors %}
+{% for error in form.non_field_errors %}
+<p class="errornote">
+    {{ error }}
+</p>
+{% endfor %}
+{% endif %}
+
+<div id="content-main">
+
+{% if user.is_authenticated %}
+<p class="errornote">
+{% blocktranslate trimmed %}
+    You are authenticated as {{ username }}, but are not authorized to
+    access this page. Would you like to login to a different account?
+{% endblocktranslate %}
+</p>
+{% endif %}
+
+<form action="{{ app_path }}" method="post" id="login-form">{% csrf_token %}
+  <div class="form-row">
+    {{ form.username.errors }}
+    {{ form.username.label_tag }} {{ form.username }}
+  </div>
+  <div class="form-row">
+    {{ form.password.errors }}
+    {{ form.password.label_tag }} {{ form.password }}
+    <input type="hidden" name="next" value="{{ next }}">
+  </div>
+  {% url 'admin_password_reset' as password_reset_url %}
+  {% if password_reset_url %}
+  <div class="password-reset-link">
+    <a href="{{ password_reset_url }}">{% translate 'Forgotten your login credentials?' %}</a>
+  </div>
+  {% endif %}
+  <div class="submit-row">
+    <input type="submit" value="{% translate 'Log in' %}">
+  </div>
+</form>
+
+</div>
+
+<script>
+  (function () {
+    function initLoginCard() {
+      var card = document.getElementById('content');
+      if (!card) return;
+      card.classList.add('card', 'card-3d');
+      var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduceMotion) return;
+      var rect = null, raf = null, px = 0, py = 0, max = 4;
+      function paint() {
+        raf = null;
+        if (!rect) return;
+        var nx = (px - rect.left) / rect.width;
+        var ny = (py - rect.top) / rect.height;
+        card.style.transform = 'perspective(900px) rotateX(' + ((0.5 - ny) * max * 2).toFixed(2) + 'deg) rotateY(' + ((nx - 0.5) * max * 2).toFixed(2) + 'deg)';
+        card.style.setProperty('--mouse-x', (px - rect.left) + 'px');
+        card.style.setProperty('--mouse-y', (py - rect.top) + 'px');
+      }
+      card.addEventListener('pointerenter', function (e) { rect = card.getBoundingClientRect(); px = e.clientX; py = e.clientY; if (raf === null) raf = requestAnimationFrame(paint); });
+      card.addEventListener('pointermove', function (e) { if (!rect) rect = card.getBoundingClientRect(); px = e.clientX; py = e.clientY; if (raf === null) raf = requestAnimationFrame(paint); });
+      card.addEventListener('pointerleave', function () { if (raf !== null) { cancelAnimationFrame(raf); raf = null; } rect = null; card.style.transform = ''; card.style.removeProperty('--mouse-x'); card.style.removeProperty('--mouse-y'); });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initLoginCard);
+    else initLoginCard();
+  })();
+</script>
+{% endblock %}

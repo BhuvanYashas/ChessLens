@@ -4,18 +4,20 @@
 
   var TILT_MAX = 4; // degrees
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cardSelector = '.card, .panel, .upload-zone, .recent-item, .stat-card, .login-card';
+  var tiltSelector = '.card, .upload-zone, .recent-item, .stat-card, .login-card';
 
   function setSpotlight(el, x, y) {
-    el.style.setProperty('--spot-x', x + 'px');
-    el.style.setProperty('--spot-y', y + 'px');
+    el.style.setProperty('--mouse-x', x + 'px');
+    el.style.setProperty('--mouse-y', y + 'px');
   }
 
   function clearSpotlight(el) {
-    el.style.removeProperty('--spot-x');
-    el.style.removeProperty('--spot-y');
+    el.style.removeProperty('--mouse-x');
+    el.style.removeProperty('--mouse-y');
   }
 
-  /* Spotlight only: panels, upload zone, history cards, stat cards. */
+  /* Spotlight: track cursor position over card elements. */
   function attachSpotlight(el) {
     var rect = null;
     var raf = null;
@@ -32,6 +34,7 @@
       rect = el.getBoundingClientRect();
       px = event.clientX;
       py = event.clientY;
+      if (raf === null) raf = requestAnimationFrame(paint);
     });
 
     el.addEventListener('pointermove', function (event) {
@@ -51,7 +54,7 @@
     });
   }
 
-  /* Tilt + spotlight: leaf cards (upload zone, history/recent cards, stat cards). */
+  /* Tilt + spotlight: leaf cards. */
   function attachTilt(el) {
     var rect = null;
     var raf = null;
@@ -97,8 +100,8 @@
   }
 
   if (!reduceMotion) {
-    document.querySelectorAll('.panel, .upload-zone, .recent-item, .stat-card').forEach(attachSpotlight);
-    document.querySelectorAll('.upload-zone, .recent-item, .stat-card').forEach(attachTilt);
+    document.querySelectorAll(cardSelector).forEach(attachSpotlight);
+    document.querySelectorAll(tiltSelector).forEach(attachTilt);
   }
 
   /* Custom upload zone: filename readout + drag and drop into the hidden input. */

@@ -14,7 +14,7 @@
 </div>
 
 <div class="detail-grid">
-  <section class="panel">
+  <section class="panel card">
     <div class="panel-header">
       <h2>Source image</h2>
       <p>The uploaded board photo.</p>
@@ -34,7 +34,7 @@
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel card">
     <div class="panel-header">
       <h2>Analysis</h2>
       <p>Parsed position and engine output.</p>
@@ -45,15 +45,15 @@
       {% endif %}
 
       <div class="stat-cards">
-        <div class="stat-card">
+        <div class="stat-card card">
           <div class="label">Best move</div>
           <div class="value good">{{ scan.best_move|default:"—" }}</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card card">
           <div class="label">Evaluation</div>
           <div class="value">{{ scan.evaluation|default:"—" }}</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card card">
           <div class="label">Side to move</div>
           <div class="value">{% if scan.side_to_move == "w" %}White{% else %}Black{% endif %}</div>
         </div>
