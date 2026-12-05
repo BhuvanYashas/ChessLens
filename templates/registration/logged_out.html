@@ -1,15 +1,45 @@
 {% extends "admin/base_site.html" %}
 
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  /* Hide all Django wrappers */
+  #header, #nav-sidebar, #nav-sidebar-wrapper, .breadcrumbs, #toggle-nav-sidebar { display: none !important; }
+  .main { display: block !important; }
+  #container { width: 100vw !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  body { background: #111111 !important; min-height: 100vh; background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0) !important; background-size: 24px 24px !important; }
+
+  /* Force Center the Logout Card */
+  #content {
+      position: fixed !important;
+      top: 50% !important;
+      left: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      width: min(480px, 90vw) !important;
+      box-sizing: border-box !important;
+      padding: 40px 32px !important;
+      background: #18181b !important;
+      border: 1px solid rgba(255,255,255,0.1) !important;
+      border-radius: 18px !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 10px 30px -10px rgba(0,0,0,0.8) !important;
+      text-align: center !important;
+      margin: 0 !important;
+  }
+
+  /* Clean up text */
+  h2 { font-family: 'Playfair Display', serif !important; font-size: 2rem !important; color: #f3f0e8 !important; margin-bottom: 16px !important; border: none !important; background: transparent !important; padding: 0 !important; }
+  p { font-family: 'Inter', sans-serif !important; color: #8b9a93 !important; font-size: 0.95rem !important; margin-bottom: 30px !important; }
+  .btn-logout { display: inline-block !important; background: #9fd3a6 !important; color: #102018 !important; font-family: 'Inter', sans-serif !important; font-weight: 600 !important; text-decoration: none !important; padding: 12px 24px !important; border-radius: 8px !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.2) !important; }
+  .btn-logout:hover { background: #b6e2bc !important; color: #102018 !important; }
+</style>
+{% endblock %}
+
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+
 {% block content %}
-<div style="display: flex; justify-content: center; align-items: center; min-height: 60vh;">
-    <div class="module logout-card" style="max-width: 400px; width: 100%; padding: 40px; text-align: center; background: #18181b; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.8);">
-        <h2 style="font-family: 'Playfair Display', serif; font-size: 24px; color: #fff; margin-bottom: 16px; border: none; background: transparent; padding: 0;">Logged out</h2>
-        <p style="font-family: 'Inter', sans-serif; color: #a1a1aa; font-size: 14px; margin-bottom: 24px;">
-            Thanks for spending some quality time with ChessLens today.
-        </p>
-        <a href="{% url 'admin:login' %}" style="display: inline-block; background: #9fd3a6; color: #111; font-family: 'Inter', sans-serif; font-weight: 600; text-decoration: none; padding: 12px 24px; border-radius: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);">
-            Log in again
-        </a>
-    </div>
-</div>
+<h2>Logged out</h2>
+<p>Thanks for spending some quality time with ChessLens today.</p>
+<a href="{% url 'admin:login' %}" class="btn-logout">Log in again</a>
 {% endblock %}
