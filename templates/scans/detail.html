@@ -89,7 +89,15 @@
   </div>
   <div class="panel-body board-panel-body">
     <div class="board-stage">
-      <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-piece-url="{% static 'chess/pieces/' %}"></div>
+      <div class="board-frame">
+        <div class="board-ranks" aria-hidden="true">
+          <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+        </div>
+        <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-piece-url="{% static 'chess/pieces/' %}"></div>
+        <div class="board-files" aria-hidden="true">
+          <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+        </div>
+      </div>
     </div>
     <div class="board-actions">
       <button class="btn btn-secondary" type="button" id="copyFen">Copy FEN</button>

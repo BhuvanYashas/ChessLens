@@ -23,11 +23,11 @@
     </div>
     <div class="history-card-main">
       <div class="history-card-top">
-        <div>
+        <div class="history-card-head">
           <div class="history-card-title">Scan #{{ scan.pk }}</div>
-          <div class="recent-meta">{{ scan.created_at|date:"M j, Y, g:i A" }}</div>
+          <span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span>
         </div>
-        <span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span>
+        <div class="recent-meta">{{ scan.created_at|date:"M j, Y, g:i A" }}</div>
       </div>
       <div class="history-card-stats">
         <div class="history-stat">
