@@ -1,4 +1,5 @@
 {% extends "scans/base.html" %}
+{% load static %}
 {% block title %}Scan #{{ scan.pk }} — ChessLens{% endblock %}
 {% block content %}
 <div class="detail-header">
@@ -13,28 +14,29 @@
   </div>
 </div>
 
-<div class="detail-grid">
-  <section class="panel card">
+<div class="detail-top-grid">
+  <section class="panel card source-panel">
     <div class="panel-header">
       <h2>Source image</h2>
       <p>The uploaded board photo.</p>
     </div>
-    <div class="panel-body">
+    <div class="panel-body source-panel-body">
       {% if scan.image %}
-        <img class="scan-image" src="{{ scan.image.url }}" alt="Uploaded board scan">
+        <div class="source-thumb-wrap">
+          <img class="scan-image source-thumb" src="{{ scan.image.url }}" alt="Uploaded board scan">
+        </div>
       {% else %}
         <div class="empty">No image available.</div>
       {% endif %}
-
-      <div class="board-wrap">
-        <div class="field-label" style="margin-top:0;">Board preview</div>
-        <div class="board" data-fen-board data-fen="{{ scan.fen }}"></div>
-        <div class="board-caption">Rendered from FEN. Verify the position before trusting the analysis.</div>
+      <div class="source-meta">
+        <div class="source-meta-row"><span class="source-meta-label">Status</span><span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span></div>
+        <div class="source-meta-row"><span class="source-meta-label">Side to move</span><span>{% if scan.side_to_move == "w" %}White{% else %}Black{% endif %}</span></div>
+        <div class="source-meta-row"><span class="source-meta-label">Created</span><span>{{ scan.created_at|date:"M j, Y, g:i A" }}</span></div>
       </div>
     </div>
   </section>
 
-  <section class="panel card">
+  <section class="panel card analysis-panel">
     <div class="panel-header">
       <h2>Analysis</h2>
       <p>Parsed position and engine output.</p>
@@ -73,16 +75,30 @@
           <div class="kv-value">{{ scan.created_at|date:"F j, Y, g:i:s A" }}</div>
         </div>
       </div>
-
-      {% if scan.fen %}
-      <div style="margin-top:22px; display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn btn-secondary" type="button" id="copyFen">Copy FEN</button>
-        <a class="btn btn-secondary" href="https://lichess.org/analysis/{{ scan.fen|urlencode }}" target="_blank" rel="noopener">Open in Lichess</a>
-      </div>
-      {% endif %}
     </div>
   </section>
 </div>
+
+<section class="panel card board-panel">
+  <div class="panel-header board-panel-header">
+    <div>
+      <div class="eyebrow">Position</div>
+      <h2>Board preview</h2>
+      <p>Rendered from the detected FEN. Verify the position before trusting the analysis.</p>
+    </div>
+  </div>
+  <div class="panel-body board-panel-body">
+    <div class="board-stage">
+      <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-piece-url="{% static 'chess/pieces/' %}"></div>
+    </div>
+    <div class="board-actions">
+      <button class="btn btn-secondary" type="button" id="copyFen">Copy FEN</button>
+      {% if scan.fen %}
+      <a class="btn btn-secondary" href="https://lichess.org/analysis/{{ scan.fen|urlencode }}" target="_blank" rel="noopener">Open in Lichess</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
 {% endblock %}
 {% block scripts %}
 <script>

@@ -104,18 +104,63 @@
     document.querySelectorAll(tiltSelector).forEach(attachTilt);
   }
 
-  /* Custom upload zone: filename readout + drag and drop into the hidden input. */
+  /* Custom upload zone: filename + image preview + drag and drop. */
   var zone = document.querySelector('.upload-zone');
   var input = zone ? zone.querySelector('input[type="file"]') : null;
   var fileName = document.getElementById('fileName');
+  var preview = document.getElementById('uploadPreview');
+  var uploadIcon = document.getElementById('uploadIcon');
+  var uploadTitle = document.getElementById('uploadTitle');
+  var uploadSubtitle = document.getElementById('uploadSubtitle');
 
-  function showFileName() {
-    if (!fileName || !input) return;
-    fileName.textContent = input.files && input.files[0] ? input.files[0].name : '';
+  function clearPreview() {
+    if (preview) {
+      preview.removeAttribute('src');
+      preview.hidden = true;
+    }
+    if (zone) zone.classList.remove('has-preview');
+    if (uploadIcon) uploadIcon.style.display = '';
+    if (uploadTitle) uploadTitle.textContent = 'Drop a board image here';
+    if (uploadSubtitle) uploadSubtitle.textContent = 'or click to browse — PNG or JPG, top-down works best';
+    if (fileName) fileName.textContent = '';
+  }
+
+  function showPreview(file) {
+    if (!file) {
+      clearPreview();
+      return;
+    }
+    if (fileName) fileName.textContent = file.name;
+    if (uploadTitle) uploadTitle.textContent = 'Image selected';
+    if (uploadSubtitle) uploadSubtitle.textContent = 'Click or drop another image to replace it.';
+
+    if (!file.type || file.type.indexOf('image/') !== 0) {
+      if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
+      if (zone) zone.classList.remove('has-preview');
+      if (uploadIcon) uploadIcon.style.display = '';
+      return;
+    }
+
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      if (!preview) return;
+      preview.src = e.target.result;
+      preview.hidden = false;
+      if (zone) zone.classList.add('has-preview');
+      if (uploadIcon) uploadIcon.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleFiles() {
+    if (!input) return;
+    var file = input.files && input.files[0];
+    if (file) showPreview(file);
+    else clearPreview();
   }
 
   if (zone && input) {
-    input.addEventListener('change', showFileName);
+    input.addEventListener('change', handleFiles);
 
     ['dragenter', 'dragover'].forEach(function (type) {
       zone.addEventListener(type, function (event) {
@@ -146,7 +191,7 @@
         input.files = transfer.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
       } catch (err) {
-        showFileName();
+        handleFiles();
       }
     });
   }

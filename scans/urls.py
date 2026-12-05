@@ -4,6 +4,14 @@ from . import views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    # Upload + process a scan (form on home posts to home; this is the named route).
+    path("upload/", views.upload_scan, name="upload_scan"),
+    # History of scans, newest first.
     path("scans/", views.scan_list, name="scan_list"),
+    path("history/", views.history, name="history"),
+    # Scan detail. Integer pk kept for existing templates; UUID route exposes `detail`.
     path("scans/<int:pk>/", views.scan_detail, name="scan_detail"),
+    path("scans/<uuid:uuid>/", views.detail, name="detail"),
+    # JSON API: re-analyze an arbitrary FEN.
+    path("api/analyze-fen/", views.analyze_fen_api, name="analyze_fen_api"),
 ]

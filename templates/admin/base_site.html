@@ -1,18 +1,128 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | ChessLens Admin{% endblock %}
-
-{% block branding %}
-<h1 id="site-name"><a href="{% url 'admin:index' %}">ChessLens</a></h1>
-{% endblock %}
+{% block title %}ChessLens Admin{% endblock %}
 
 {% block extrastyle %}
-  {{ block.super }}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'chess/css/admin.css' %}">
+    {{ block.super }}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* GLOBAL */
+        body, #container, #content {
+            background: #111111 !important;
+            color: #e4e4e7 !important;
+            font-family: 'Inter', sans-serif !important;
+        }
+
+        /* HEADER & LOGO (Fixes the clipping) */
+        #header {
+            background: #18181b !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            padding: 20px 40px !important;
+            height: auto !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+        }
+        #branding {
+            float: none !important;
+            margin: 0 !important;
+        }
+        #branding h1, #site-name a {
+            font-family: 'Playfair Display', serif !important;
+            color: #ffffff !important;
+            font-size: 26px !important;
+            line-height: 1.2 !important;
+            display: inline-block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        /* USER TOOLS (Top Right) */
+        #user-tools {
+            float: none !important;
+            margin: 0 !important;
+            font-size: 12px !important;
+            color: #a1a1aa !important;
+            letter-spacing: 0.05em !important;
+        }
+        #user-tools a {
+            color: #9fd3a6 !important;
+            border-bottom: none !important;
+            font-weight: 500 !important;
+        }
+
+        /* LAYOUT */
+        #content {
+            padding: 30px 40px !important;
+        }
+        .dashboard .module {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin-bottom: 24px !important;
+        }
+
+        /* CARDS (Modules) */
+        .module {
+            background: #18181b !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5) !important;
+            overflow: hidden !important;
+        }
+
+        /* CARD HEADERS */
+        .module h2, .module caption, .inline-group h2 {
+            background: #27272a !important; 
+            color: #ffffff !important;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.05em !important;
+            padding: 14px 20px !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+            margin: 0 !important;
+        }
+
+        /* CARD CONTENT (Tables) */
+        .module table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+        }
+        .module table th, .module table td {
+            background: transparent !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+            color: #e4e4e7 !important;
+            padding: 14px 20px !important;
+            font-size: 13px !important;
+        }
+        .module table th a, .module table td a {
+            color: #9fd3a6 !important;
+            font-weight: 500 !important;
+            text-decoration: none !important;
+        }
+        .module table th a:hover, .module table td a:hover {
+            color: #ffffff !important;
+            text-decoration: underline !important;
+        }
+        
+        /* FIX BREADCRUMBS */
+        div.breadcrumbs {
+            background: transparent !important;
+            color: #a1a1aa !important;
+            padding: 0 0 20px 0 !important;
+            border: none !important;
+        }
+        div.breadcrumbs a {
+            color: #9fd3a6 !important;
+        }
+    </style>
 {% endblock %}
 
-{% block nav-global %}{% endblock %}
+{% block branding %}
+    <h1 id="site-name"><a href="{% url 'admin:index' %}">ChessLens</a></h1>
+{% endblock %}

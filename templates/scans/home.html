@@ -21,9 +21,10 @@
         <label class="upload-zone card" for="id_image">
           {{ form.image }}
           <div class="upload-content">
-            <div class="upload-icon" aria-hidden="true">⬆</div>
-            <div class="upload-title">Drop a board image here</div>
-            <div class="upload-subtitle">or click to browse — PNG or JPG, top-down works best</div>
+            <div class="upload-icon" id="uploadIcon" aria-hidden="true">⬆</div>
+            <img id="uploadPreview" class="upload-preview" alt="Selected board preview" hidden>
+            <div class="upload-title" id="uploadTitle">Drop a board image here</div>
+            <div class="upload-subtitle" id="uploadSubtitle">or click to browse — PNG or JPG, top-down works best</div>
             <div class="file-name" id="fileName"></div>
           </div>
         </label>
