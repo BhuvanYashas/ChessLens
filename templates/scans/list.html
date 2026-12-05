@@ -10,36 +10,39 @@
   <a class="btn btn-primary" href="{% url 'home' %}" style="width:auto; margin-top:0;">New scan</a>
 </div>
 
+{% if scans %}
+<section class="history-grid">
+  {% for scan in scans %}
+  <a class="recent-item history-card" href="{% url 'scan_detail' scan.pk %}">
+    <div class="history-card-head">
+      <div>
+        <div class="history-card-title">Scan #{{ scan.pk }}</div>
+        <div class="recent-meta">{{ scan.created_at|date:"M j, Y, g:i A" }}</div>
+      </div>
+      <span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span>
+    </div>
+    <div class="history-card-stats">
+      <div class="history-stat">
+        <span class="label">Side</span>
+        <span class="value">{{ scan.get_side_to_move_display }}</span>
+      </div>
+      <div class="history-stat">
+        <span class="label">Best move</span>
+        <span class="value mono">{{ scan.best_move|default:"—" }}</span>
+      </div>
+      <div class="history-stat">
+        <span class="label">Eval</span>
+        <span class="value mono">{{ scan.evaluation|default:"—" }}</span>
+      </div>
+    </div>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
 <section class="panel">
-  <div class="panel-body" style="padding-top:10px;">
-    {% if scans %}
-      <table class="scan-table">
-        <thead>
-          <tr>
-            <th>Scan</th>
-            <th>Status</th>
-            <th>Side</th>
-            <th>Best move</th>
-            <th>Evaluation</th>
-            <th>Created</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for scan in scans %}
-          <tr>
-            <td><a class="row-link" href="{% url 'scan_detail' scan.pk %}">#{{ scan.pk }}</a></td>
-            <td><span class="badge badge-{{ scan.status }}">{{ scan.get_status_display }}</span></td>
-            <td>{{ scan.get_side_to_move_display }}</td>
-            <td class="mono">{{ scan.best_move|default:"—" }}</td>
-            <td class="mono">{{ scan.evaluation|default:"—" }}</td>
-            <td class="muted">{{ scan.created_at|date:"M j, Y, g:i A" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <div class="empty">No scans yet. <a href="{% url 'home' %}">Create the first one</a>.</div>
-    {% endif %}
+  <div class="panel-body">
+    <div class="empty">No scans yet. <a href="{% url 'home' %}">Create the first one</a>.</div>
   </div>
 </section>
+{% endif %}
 {% endblock %}

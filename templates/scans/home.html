@@ -18,12 +18,14 @@
     <div class="panel-body">
       <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
-        <label class="upload-area" for="id_image">
-          <div class="upload-icon">⬆</div>
-          <strong>Choose a board image</strong>
-          <span>PNG or JPG. Flat angle and good lighting work best.</span>
+        <label class="upload-zone" for="id_image">
           {{ form.image }}
-          <div class="file-name" id="fileName"></div>
+          <div class="upload-content">
+            <div class="upload-icon" aria-hidden="true">⬆</div>
+            <div class="upload-title">Drop a board image here</div>
+            <div class="upload-subtitle">or click to browse — PNG or JPG, top-down works best</div>
+            <div class="file-name" id="fileName"></div>
+          </div>
         </label>
         {% if form.image.errors %}<div class="error-box" style="margin-top:12px;">{{ form.image.errors }}</div>{% endif %}
 
@@ -93,11 +95,4 @@
     </div>
   </section>
 </div>
-{% endblock %}
-{% block scripts %}
-<script>
-  const input = document.getElementById('id_image');
-  const out = document.getElementById('fileName');
-  if (input && out) input.addEventListener('change', () => { out.textContent = input.files[0] ? input.files[0].name : ''; });
-</script>
 {% endblock %}
