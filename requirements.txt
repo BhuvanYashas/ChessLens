@@ -1,4 +1,9 @@
 Django~=5.2
 Pillow==13.0.0
-python-chess==1.11.2
+python-chess
 opencv-python-headless
+channels
+channels-redis
+aiohttp
+daphne
+requests

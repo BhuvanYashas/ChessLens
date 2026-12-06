@@ -21,6 +21,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('live/', include('live.urls')),
     path('', include('scans.urls')),
 ]
 

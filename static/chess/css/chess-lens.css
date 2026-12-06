@@ -868,6 +868,244 @@ h1, h2, h3, .wordmark {
   .history-card-stats { grid-template-columns: 1fr; gap: 14px; }
 }
 
+/* Live spectator */
+.live-grid { align-items: start; }
+.live-games-block {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.live-games-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
+}
+.live-games-title {
+  margin: 4px 0 0;
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+.live-refresh-btn {
+  width: auto;
+  margin-top: 0;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  flex: 0 0 auto;
+}
+.live-games-status {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  min-height: 1.2em;
+}
+.live-games-status.is-error { color: #ffb8b0; }
+.live-games-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.live-game-card {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  padding: 16px;
+  background: linear-gradient(180deg, #1c1c20 0%, #151518 100%);
+  color: var(--ink);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 14px;
+  box-shadow: var(--edge);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.live-game-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(159,211,166,0.08), transparent 45%);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+.live-game-card:hover,
+.live-game-card:focus-visible {
+  transform: translateY(-3px) perspective(900px) rotateX(1.5deg) rotateY(-1.5deg);
+  border-color: rgba(159, 211, 166, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 18px 32px -16px rgba(0,0,0,0.95), 0 0 0 1px rgba(159,211,166,0.12);
+}
+.live-game-card:hover::before,
+.live-game-card:focus-visible::before { opacity: 1; }
+.live-game-card.is-active {
+  border-color: rgba(159, 211, 166, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 0 0 1px rgba(159,211,166,0.25), 0 18px 32px -16px rgba(0,0,0,0.95);
+}
+.live-game-channel {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(159,211,166,0.28);
+  color: var(--accent);
+  background: rgba(159,211,166,0.06);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.live-game-matchup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.live-game-side { min-width: 0; }
+.live-game-side.is-black { text-align: right; }
+.live-game-name {
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-game-rating {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.live-game-vs {
+  color: #7f8c87;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.live-game-id {
+  margin-top: 12px;
+  color: #93a39d;
+  font-size: 0.74rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (max-width: 700px) {
+  .live-games-grid { grid-template-columns: 1fr; }
+  .live-games-head { flex-direction: column; align-items: stretch; }
+  .live-refresh-btn { width: 100%; }
+}
+.live-input-row {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.live-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 48px;
+  padding: 12px 16px;
+  background: #000;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  font: 0.95rem var(--sans);
+  box-sizing: border-box;
+}
+.live-input::placeholder { color: #6f7f78; }
+.live-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(159, 211, 166, 0.18);
+  outline: none;
+}
+.live-watch-btn {
+  width: auto;
+  margin-top: 0;
+  padding: 12px 22px;
+  white-space: nowrap;
+  animation: none;
+}
+.live-hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.live-status {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #0b1110;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.live-status.is-live {
+  color: #d7efe0;
+  border-color: rgba(159, 211, 166, 0.28);
+  background: #101a16;
+}
+.live-status.is-error {
+  color: #ffb8b0;
+  border-color: rgba(212, 90, 74, 0.55);
+  background: rgba(212, 90, 74, 0.08);
+}
+.live-stat-cards {
+  margin-top: 20px;
+  margin-bottom: 0;
+}
+.live-eval-wrap { margin-top: 22px; }
+.live-eval-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.live-eval-center {
+  color: var(--ink);
+  font-size: 0.9rem;
+  letter-spacing: normal;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+.eval-bar-track {
+  --white-pct: 50%;
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 28px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: #2a2a2d;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 18px -10px rgba(0,0,0,0.8);
+}
+.eval-bar-white {
+  width: var(--white-pct);
+  height: 100%;
+  background: #f3f0e8;
+  flex: 0 0 auto;
+  transition: width 300ms ease;
+}
+.eval-bar-black {
+  flex: 1 1 auto;
+  height: 100%;
+  background: #3a3a3f;
+}
+
+@media (max-width: 700px) {
+  .live-input-row { flex-direction: column; }
+  .live-watch-btn { width: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel, .recent-item, .stat-card, .upload-zone { transform: none !important; }
   .panel::before, .recent-item::before, .stat-card::before, .upload-zone::before { opacity: 0 !important; }

@@ -20,6 +20,7 @@
     <nav class="nav">
       <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">Scan</a>
       <a href="{% url 'scan_list' %}" class="{% if request.resolver_match.url_name == 'scan_list' or request.resolver_match.url_name == 'scan_detail' %}active{% endif %}">History</a>
+      <a href="{% url 'live_spectator' %}" class="{% if request.resolver_match.url_name == 'live_spectator' %}active{% endif %}">Live</a>
       <a href="/admin/" class="nav-muted">Admin</a>
     </nav>
   </header>

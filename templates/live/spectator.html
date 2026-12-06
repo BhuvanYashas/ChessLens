@@ -1,0 +1,108 @@
+{% extends "scans/base.html" %}
+{% load static %}
+{% block title %}Live Spectator — ChessLens{% endblock %}
+{% block content %}
+<div class="detail-header">
+  <div>
+    <div class="eyebrow">Live spectator</div>
+    <h1>Watch a Lichess game</h1>
+    <p>Stream a live game with a delayed, engine-backed evaluation.</p>
+  </div>
+</div>
+
+<div class="detail-top-grid live-grid">
+  <section class="panel card">
+    <div class="panel-header">
+      <h2>Connect to a game</h2>
+      <p>Paste a Lichess game ID to start spectating.</p>
+    </div>
+    <div class="panel-body">
+      <label class="field-label" for="gameIdInput" style="margin-top:0;">Lichess game ID</label>
+      <div class="live-input-row">
+        <input id="gameIdInput" class="live-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="e.g. abcd1234" aria-label="Lichess game ID">
+        <button id="watchLiveBtn" class="btn btn-primary live-watch-btn" type="button">Watch Live</button>
+      </div>
+      <p class="live-hint">Use the 8-character ID from a Lichess game URL.</p>
+      <div id="liveStatus" class="live-status" role="status" aria-live="polite">Idle. Enter a game ID to connect.</div>
+
+      <div class="live-games-block">
+        <div class="live-games-head">
+          <div>
+            <div class="eyebrow">Lichess TV</div>
+            <h3 class="live-games-title">Top live games</h3>
+          </div>
+          <button id="refreshLiveGamesBtn" class="btn btn-secondary live-refresh-btn" type="button">Refresh</button>
+        </div>
+        <p class="live-hint" style="margin-top:0;">Pick a game to watch instantly.</p>
+        <div id="liveGamesStatus" class="live-games-status">Loading live games…</div>
+        <div id="liveGamesGrid" class="live-games-grid" aria-label="Live games"></div>
+      </div>
+
+      <div class="stat-cards live-stat-cards">
+        <div class="stat-card card">
+          <div class="label">Evaluation</div>
+          <div class="value" id="liveEval">—</div>
+        </div>
+        <div class="stat-card card">
+          <div class="label">Best move</div>
+          <div class="value good" id="liveBestMove">—</div>
+        </div>
+        <div class="stat-card card">
+          <div class="label">Turn</div>
+          <div class="value" id="liveTurn">—</div>
+        </div>
+      </div>
+
+      <div class="live-eval-wrap">
+        <div class="live-eval-labels">
+          <span>White</span>
+          <span class="live-eval-center" id="liveEvalLabel">0.00</span>
+          <span>Black</span>
+        </div>
+        <div class="eval-bar-track" id="evalBarTrack" aria-label="Evaluation bar" style="--white-pct: 50%;">
+          <div class="eval-bar-white" id="evalBarWhite"></div>
+          <div class="eval-bar-black" id="evalBarBlack"></div>
+        </div>
+      </div>
+
+      <div class="kv" style="margin-top: 20px;">
+        <div class="kv-row">
+          <div class="kv-label">Game</div>
+          <div class="kv-value" id="liveGameId">—</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-label">FEN</div>
+          <div class="kv-value"><div class="fen-box" id="liveFen">Waiting for position…</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel card board-panel">
+    <div class="panel-header board-panel-header">
+      <div>
+        <div class="eyebrow">Live position</div>
+        <h2>Board</h2>
+        <p>Updates when a delayed evaluation arrives.</p>
+      </div>
+    </div>
+    <div class="panel-body board-panel-body">
+      <div class="board-stage">
+        <div class="board-frame">
+          <div class="board-ranks" aria-hidden="true">
+            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          </div>
+          <div class="board board-large" id="liveBoard" aria-label="Live chess board"></div>
+          <div class="board-files" aria-hidden="true">
+            <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+          </div>
+        </div>
+      </div>
+      <p class="board-caption">Anti-cheat delay is active. Moves appear after the configured delay.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'chess/js/spectator.js' %}"></script>
+{% endblock %}

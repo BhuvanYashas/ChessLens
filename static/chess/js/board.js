@@ -429,12 +429,16 @@
       });
     });
 
-    el.addEventListener('click', function (event) {
+    if (el._clickHandler) {
+      el.removeEventListener('click', el._clickHandler);
+    }
+    el._clickHandler = function (event) {
       var sq = event.target.closest('.sq');
       if (!sq || !el.contains(sq)) return;
       event.stopPropagation();
       togglePicker(el, sq);
-    });
+    };
+    el.addEventListener('click', el._clickHandler);
 
     renderBestMove(el);
   }
