@@ -12,6 +12,7 @@ urlpatterns = [
     # Scan detail. Integer pk kept for existing templates; UUID route exposes `detail`.
     path("scans/<int:pk>/", views.scan_detail, name="scan_detail"),
     path("scans/<uuid:uuid>/", views.detail, name="detail"),
+    path("scans/<uuid:uuid>/update-fen/", views.update_fen, name="update_fen"),
     # JSON API: re-analyze an arbitrary FEN.
     path("api/analyze-fen/", views.analyze_fen_api, name="analyze_fen_api"),
 ]

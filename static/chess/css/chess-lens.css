@@ -551,8 +551,44 @@ h1, h2, h3, .wordmark {
 
 /* Board */
 .board-wrap { margin-top: 20px; }
-.board { width: 100%; max-width: 420px; aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; margin-top: 14px; box-shadow: var(--edge); }
+.board { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; margin-top: 14px; box-shadow: var(--edge); }
 .sq { display: grid; place-items: center; font-size: clamp(20px, 4.2vw, 40px); line-height: 1; user-select: none; }
+
+/* Best-move arrow overlay */
+.best-move-arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+
+/* No-JS FEN fallback */
+.noscript-fen-form {
+  width: min(100%, 640px);
+  margin-top: 8px;
+  padding: 16px;
+  background: #0b1110;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.fen-input-noscript {
+  width: 100%;
+  padding: 12px 14px;
+  background: #000;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  box-sizing: border-box;
+}
+.fen-input-noscript:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .sq.light { background: #dce6d8; color: #111; }
 .sq.dark { background: #73906f; color: #111; }
 .board-caption { margin-top: 10px; color: var(--muted); font-size: 0.82rem; }

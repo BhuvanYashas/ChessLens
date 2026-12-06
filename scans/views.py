@@ -188,6 +188,54 @@ def scan_list(request):
     return render(request, "scans/list.html", {"scans": scans})
 
 
+@require_POST
+def update_fen(request, uuid):
+    """No-JS fallback: update a scan's FEN, re-run analysis, and redirect."""
+    scan = get_object_or_404(Scan, uuid=uuid)
+    fen = (request.POST.get("fen") or "").strip()
+    if not fen:
+        scan.error_message = "Please provide a FEN string."
+        scan.status = Scan.Status.FAILED
+        scan.save(update_fields=["error_message", "status", "updated_at"])
+        return redirect("detail", uuid=scan.uuid)
+
+    try:
+        board = chess.Board(fen)
+    except (ValueError, TypeError) as exc:
+        scan.error_message = f"Invalid FEN: {exc}"
+        scan.status = Scan.Status.FAILED
+        scan.save(update_fields=["error_message", "status", "updated_at"])
+        return redirect("detail", uuid=scan.uuid)
+
+    if not board.is_valid():
+        scan.error_message = "Invalid FEN: position is not legal."
+        scan.status = Scan.Status.FAILED
+        scan.save(update_fields=["error_message", "status", "updated_at"])
+        return redirect("detail", uuid=scan.uuid)
+
+    fen = board.fen()
+    scan.fen = fen
+    scan.side_to_move = fen.split()[1] if len(fen.split()) > 1 else scan.side_to_move
+    scan.error_message = ""
+
+    try:
+        analysis = analyze_fen(fen)
+        scan.analysis = _json_safe(analysis)
+        scan.eval_cp = analysis.get("eval_cp")
+        scan.mate_in = analysis.get("mate_in")
+        scan.best_move_san = analysis.get("best_move_san") or ""
+        scan.best_move = scan.best_move_san or analysis.get("best_move") or ""
+        evaluation = analysis.get("evaluation")
+        scan.evaluation = "" if evaluation is None else str(evaluation)
+        scan.status = Scan.Status.PROCESSED
+    except Exception as exc:
+        scan.status = Scan.Status.FAILED
+        scan.error_message = str(exc)
+
+    scan.save()
+    return redirect("detail", uuid=scan.uuid)
+
+
 @csrf_exempt
 @require_POST
 def analyze_fen_api(request):

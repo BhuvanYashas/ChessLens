@@ -93,7 +93,7 @@
         <div class="board-ranks" aria-hidden="true">
           <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
         </div>
-        <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-piece-url="{% static 'chess/pieces/' %}"></div>
+        <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-best-move="{{ scan.best_move_san|default:scan.best_move }}" data-piece-url="{% static 'chess/pieces/' %}"></div>
         <div class="board-files" aria-hidden="true">
           <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
         </div>
@@ -105,6 +105,14 @@
       <a class="btn btn-secondary" href="https://lichess.org/analysis/{{ scan.fen|urlencode }}" target="_blank" rel="noopener">Open in Lichess</a>
       {% endif %}
     </div>
+    <noscript>
+      <form method="POST" action="{% url 'update_fen' scan.uuid %}" class="noscript-fen-form">
+        {% csrf_token %}
+        <label for="fen-noscript" class="field-label" style="margin-top:0;">FEN (no-JS editor)</label>
+        <input id="fen-noscript" type="text" name="fen" value="{{ scan.fen }}" class="fen-input-noscript">
+        <button type="submit" class="btn btn-secondary" style="margin-top:12px; width:auto;">Save &amp; Analyze without JS</button>
+      </form>
+    </noscript>
   </div>
 </section>
 {% endblock %}
