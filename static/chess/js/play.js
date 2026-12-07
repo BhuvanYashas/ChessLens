@@ -7,6 +7,7 @@
     k: 'bK', q: 'bQ', r: 'bR', b: 'bB', n: 'bN', p: 'bP'
   };
   var FILES = 'abcdefgh';
+  var ELO_OPTIONS = [800, 1200, 1600, 2000, 2500];
 
   var boardEl = document.getElementById('playBoard');
   if (!boardEl || typeof window.Chess !== 'function') return;
@@ -26,8 +27,14 @@
   var statusEl = document.getElementById('playEngineStatus');
   var statusText = document.getElementById('playEngineStatusText');
   var hintBtn = document.getElementById('playHintBtn');
+  var hintLabel = document.getElementById('playHintLabel');
   var hintNote = document.getElementById('playHintNote');
   var newGameBtn = document.getElementById('playNewGameBtn');
+  var flipBtn = document.getElementById('playFlipBtn');
+  var difficultyEl = document.getElementById('playDifficulty');
+  var moveCounterEl = document.getElementById('playMoveCounter');
+  var resignBtn = document.getElementById('playResignBtn');
+  var drawBtn = document.getElementById('playDrawBtn');
   var openingPanel = document.getElementById('openingGuidePanel');
   var openingName = document.getElementById('playOpeningName');
   var openingMoves = document.getElementById('playOpeningMoves');
@@ -113,6 +120,19 @@
     return parts[1] === 'b' ? 'b' : 'w';
   }
 
+  function selectedElo() {
+    var elo = Number(difficultyEl && difficultyEl.value);
+    return ELO_OPTIONS.indexOf(elo) !== -1 ? elo : 1600;
+  }
+
+  function updateMoveCounter() {
+    if (!moveCounterEl) return;
+    var parts = game.fen().split(/\s+/);
+    var fullmove = parseInt(parts[5], 10);
+    if (!isFinite(fullmove) || fullmove < 1) fullmove = 1;
+    moveCounterEl.textContent = 'Move ' + fullmove;
+  }
+
   function legalMovesFrom(square) {
     try {
       return game.moves({ square: square, verbose: true }) || [];
@@ -186,6 +206,7 @@
 
   function renderBoard() {
     boardCache = game.board();
+    boardEl.setAttribute('data-fen', game.fen());
     selected = null;
     legalTargets = null;
     boardEl.innerHTML = '';
@@ -219,6 +240,7 @@
 
     renderCoordinates();
     markCheckedKing();
+    updateMoveCounter();
     updateTurnUI();
   }
 
@@ -237,12 +259,15 @@
   function updateControls() {
     var canUseHint = !busy && !animating && !gameOver && !hintPending &&
       game.turn() === playerColor;
-    if (hintBtn) {
-      hintBtn.disabled = !canUseHint;
-      hintBtn.textContent = hintPending ? 'Thinking…' : 'Hint';
-    }
+    if (hintBtn) hintBtn.disabled = !canUseHint;
+    if (hintLabel) hintLabel.textContent = hintPending ? 'Thinking…' : 'Hint';
     if (colorToggle) colorToggle.disabled = busy || animating;
+    if (flipBtn) flipBtn.disabled = animating;
+    if (resignBtn) resignBtn.disabled = gameOver;
+    if (drawBtn) drawBtn.disabled = gameOver;
+    boardEl.classList.toggle('is-ended', gameOver);
     boardEl.setAttribute('aria-busy', busy || animating ? 'true' : 'false');
+    boardEl.setAttribute('aria-disabled', gameOver ? 'true' : 'false');
   }
 
   function setStatus(text, state) {
@@ -574,7 +599,7 @@
     setStatus('Stockfish is thinking...', 'thinking');
     updateControls();
 
-    postJSON(engineUrl, { fen: requestedFen }).then(function (data) {
+    postJSON(engineUrl, { fen: requestedFen, elo: selectedElo() }).then(function (data) {
       if (token !== sessionToken) return;
       if (!data || typeof data !== 'object') throw new Error('Empty engine response.');
 
@@ -634,6 +659,27 @@
     return true;
   }
 
+  function endGame(message) {
+    if (gameOver) return;
+
+    // Bump the session token so any in-flight engine or hint response is
+    // ignored, and mark the game over so input handlers stop immediately.
+    gameOver = true;
+    busy = false;
+    animating = false;
+    sessionToken += 1;
+    cancelHint();
+    clearSelection();
+    clearDropHighlights();
+    clearDraggingPieces();
+    dragSource = null;
+
+    renderBoard();
+    setStatus(message, 'over');
+    updateControls();
+    showToast(message, 'info');
+  }
+
   // -------------------------------------------------------------------------
   // Hint
   // -------------------------------------------------------------------------
@@ -651,7 +697,7 @@
     if (hintNote) hintNote.textContent = 'Finding a move…';
     updateControls();
 
-    postJSON(engineUrl, { fen: requestedFen }).then(function (data) {
+    postJSON(engineUrl, { fen: requestedFen, elo: selectedElo() }).then(function (data) {
       if (token !== sessionToken || seq !== hintSeq) return;
       hintPending = false;
       updateControls();
@@ -1024,6 +1070,20 @@
     resetGame();
   }
 
+  function onResign() {
+    endGame('You resigned');
+  }
+
+  function onOfferDraw() {
+    endGame('Draw agreed');
+  }
+
+  function onFlipBoard() {
+    if (animating) return;
+    orientation = orientation === 'w' ? 'b' : 'w';
+    renderBoard();
+  }
+
   function bindEvents() {
     boardEl.addEventListener('click', onBoardClick);
     boardEl.addEventListener('dragstart', onDragStart);
@@ -1034,6 +1094,9 @@
 
     if (hintBtn) hintBtn.addEventListener('click', requestHint);
     if (newGameBtn) newGameBtn.addEventListener('click', resetGame);
+    if (flipBtn) flipBtn.addEventListener('click', onFlipBoard);
+    if (resignBtn) resignBtn.addEventListener('click', onResign);
+    if (drawBtn) drawBtn.addEventListener('click', onOfferDraw);
     if (colorToggle) colorToggle.addEventListener('click', onToggleColor);
     document.addEventListener('keydown', onKeyDown);
   }

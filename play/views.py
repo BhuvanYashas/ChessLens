@@ -33,6 +33,16 @@ OPENING_CACHE_SECONDS = 60 * 60 * 12
 # Fast shallow search for snappy web requests.
 ENGINE_DEPTH = 10
 
+# Play difficulty selector ELO -> Stockfish "Skill Level" (0-20).
+ELO_SKILL_LEVELS = {
+    800: 0,
+    1200: 4,
+    1600: 8,
+    2000: 13,
+    2500: 20,
+}
+DEFAULT_ELO = 1600
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -53,8 +63,12 @@ def _json_payload(request):
     return payload, None
 
 
-def _fen_from_request(request):
-    """Extract + validate a FEN string; returns (fen, board, error_response)."""
+def _payload_from_request(request):
+    """Extract + validate the request payload and its FEN.
+
+    Returns ``(payload, board, error_response)``. On success
+    ``payload["fen"]`` is the stripped, URL-decoded FEN string.
+    """
     payload, err = _json_payload(request)
     if err is not None:
         return None, None, err
@@ -69,7 +83,18 @@ def _fen_from_request(request):
         board = chess.Board(fen)
     except (ValueError, TypeError) as exc:
         return None, None, JsonResponse({"error": f"Invalid FEN: {exc}"}, status=400)
-    return fen, board, None
+    payload["fen"] = fen
+    return payload, board, None
+
+
+def _skill_level_for_elo(elo):
+    """Map a Play difficulty ELO to Stockfish's 0-20 Skill Level."""
+    try:
+        rating = int(elo)
+    except (TypeError, ValueError):
+        rating = DEFAULT_ELO
+    nearest = min(ELO_SKILL_LEVELS, key=lambda option: abs(option - rating))
+    return ELO_SKILL_LEVELS[nearest]
 
 
 def _fetch_opening_json(fen, source):
@@ -219,14 +244,17 @@ def _opening_payload(fen):
 def engine_move_api(request):
     """Return Stockfish's best move for a FEN.
 
-    POST ``{"fen": "..."}``. Returns
-    ``{"best_move": "e2e4", "best_move_san": "e4", "eval_cp": 25}``.
+    POST ``{"fen": "...", "elo": 1600}``. ``elo`` selects the difficulty
+    via Stockfish's Skill Level; missing values default to 1600 and other
+    ratings snap to the nearest configured difficulty.
+    Returns ``{"best_move": "e2e4", "best_move_san": "e4", "eval_cp": 25}``.
     Checkmate / stalemate / other game-over positions are handled
     gracefully (no engine call, `None` move fields + status).
     """
-    _fen, board, err = _fen_from_request(request)
+    payload, board, err = _payload_from_request(request)
     if err is not None:
         return err
+    skill_level = _skill_level_for_elo(payload.get("elo"))
 
     # --- Game already over: no legal moves; don't call the engine. ---
     if board.is_checkmate():
@@ -275,6 +303,7 @@ def engine_move_api(request):
 
     try:
         with chess.engine.SimpleEngine.popen_uci(engine_path) as engine:
+            engine.configure({"Skill Level": skill_level})
             info = engine.analyse(board, chess.engine.Limit(depth=ENGINE_DEPTH))
     except Exception as exc:
         logger.exception("Stockfish analysis failed")
@@ -337,14 +366,14 @@ def opening_guide_api(request):
     positions that still have popular moves.
     No known opening or any API failure -> ``{"error": "No data"}``.
     """
-    fen, _board, err = _fen_from_request(request)
+    payload, _board, err = _payload_from_request(request)
     if err is not None:
         return JsonResponse({"error": "No data"})
 
-    payload = _opening_payload(fen)
-    if payload is None:
+    opening_data = _opening_payload(payload["fen"])
+    if opening_data is None:
         return JsonResponse({"error": "No data"})
-    return JsonResponse(payload)
+    return JsonResponse(opening_data)
 
 
 # ---------------------------------------------------------------------------

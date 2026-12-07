@@ -15,9 +15,23 @@
     <div class="panel-header">
       <div class="eyebrow">Game controls</div>
       <h2>Your game</h2>
-      <p>Hints and evaluation come straight from the engine.</p>
+      <p>Set the engine strength, then play your moves.</p>
     </div>
     <div class="panel-body play-sidebar-body">
+      <div class="play-difficulty">
+        <label class="play-block-label" for="playDifficulty">Computer difficulty</label>
+        <div class="play-select-wrap">
+          <select class="play-select" id="playDifficulty">
+            <option value="800">800 ELO</option>
+            <option value="1200">1200 ELO</option>
+            <option value="1600" selected>1600 ELO</option>
+            <option value="2000">2000 ELO</option>
+            <option value="2500">2500 ELO</option>
+          </select>
+          <span class="play-select-chevron" aria-hidden="true"></span>
+        </div>
+      </div>
+
       <div class="play-toggle-row">
         <div class="play-toggle-copy">
           <span class="play-toggle-title">Play as White</span>
@@ -34,6 +48,11 @@
           <span class="play-turn-dot" id="playTurnDot" aria-hidden="true"></span>
         </div>
         <div class="play-turn-value" id="playTurn">White <span class="play-turn-owner">(you)</span></div>
+      </div>
+
+      <div class="play-move-counter">
+        <span class="play-block-label">Move counter</span>
+        <span class="play-move-counter-value" id="playMoveCounter" aria-live="polite">Move 1</span>
       </div>
 
       <div class="play-eval-block">
@@ -56,11 +75,12 @@
           <span class="play-status-dot" aria-hidden="true"></span>
           <span id="playEngineStatusText">Your move.</span>
         </div>
-        <button class="btn btn-primary play-hint-btn" id="playHintBtn" type="button">Hint</button>
-        <p class="play-hint-note" id="playHintNote" aria-live="polite"></p>
       </div>
 
-      <button class="btn btn-secondary play-new-btn" id="playNewGameBtn" type="button">New game</button>
+      <div class="play-end-actions">
+        <button class="play-end-btn is-resign" id="playResignBtn" type="button">Resign</button>
+        <button class="play-end-btn is-draw" id="playDrawBtn" type="button">Offer Draw</button>
+      </div>
     </div>
   </aside>
 
@@ -81,6 +101,19 @@
             <div class="board-files" id="playFiles" aria-hidden="true"></div>
           </div>
         </div>
+        <div class="play-board-toolbar" role="toolbar" aria-label="Board controls">
+          <button class="btn play-toolbar-btn is-hint" id="playHintBtn" type="button">
+            <svg class="play-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18h6"></path>
+              <path d="M10 21h4"></path>
+              <path d="M8.5 14.5a6 6 0 1 1 7 0c-.8.6-1.3 1.5-1.3 2.5H9.8c0-1-.5-1.9-1.3-2.5Z"></path>
+            </svg>
+            <span id="playHintLabel">Hint</span>
+          </button>
+          <button class="btn btn-secondary play-toolbar-btn" id="playNewGameBtn" type="button">New Game</button>
+          <button class="btn btn-secondary play-toolbar-btn" id="playFlipBtn" type="button">Flip Board</button>
+        </div>
+        <p class="play-hint-note" id="playHintNote" aria-live="polite"></p>
         <p class="board-hint">Click a piece to see its legal moves · drag to move · an orange glow marks a hint.</p>
       </div>
     </section>

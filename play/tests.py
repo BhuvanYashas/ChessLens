@@ -1,7 +1,9 @@
 import json
 import os
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 from urllib.parse import quote
+
+import chess
 
 from django.core.cache import cache
 from django.test import TestCase
@@ -20,10 +22,57 @@ RELAY_PAYLOAD = {
 }
 
 
+class EngineDifficultyTests(TestCase):
+    def _fake_engine(self):
+        engine = MagicMock()
+        engine.__enter__.return_value = engine
+        engine.__exit__.return_value = False
+        engine.analyse.return_value = {
+            "pv": [chess.Move.from_uci("e2e4")],
+            "score": None,
+        }
+        return engine
+
+    def _post(self, elo=None):
+        body = {"fen": START_FEN}
+        if elo is not None:
+            body["elo"] = elo
+        return self.client.post(
+            reverse("engine_move_api"),
+            data=json.dumps(body),
+            content_type="application/json",
+        )
+
+    @patch.object(views, "_find_stockfish", return_value="/usr/games/stockfish")
+    def test_selected_elo_sets_stockfish_skill_level(self, _find):
+        for elo, expected_skill in views.ELO_SKILL_LEVELS.items():
+            with self.subTest(elo=elo):
+                engine = self._fake_engine()
+                with patch.object(
+                    views.chess.engine.SimpleEngine, "popen_uci", return_value=engine
+                ) as popen:
+                    response = self._post(elo)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["best_move"], "e2e4")
+                popen.assert_called_once()
+                engine.configure.assert_called_once_with({"Skill Level": expected_skill})
+
+    @patch.object(views, "_find_stockfish", return_value="/usr/games/stockfish")
+    def test_missing_elo_defaults_to_1600(self, _find):
+        engine = self._fake_engine()
+        with patch.object(
+            views.chess.engine.SimpleEngine, "popen_uci", return_value=engine
+        ):
+            response = self._post()
+
+        self.assertEqual(response.status_code, 200)
+        engine.configure.assert_called_once_with({"Skill Level": 8})
+
+
 class OpeningGuideApiTests(TestCase):
     def setUp(self):
         cache.clear()
-
     def _post(self, fen=START_FEN):
         return self.client.post(
             reverse("opening_guide_api"),
