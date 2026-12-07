@@ -6,3 +6,17 @@ services:
     volumes:
       - .:/app
     command: python manage.py runserver 0.0.0.0:8000
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+
+  celery:
+    build: .
+    volumes:
+      - .:/app
+    command: celery -A chess_lens worker -l info
+    depends_on:
+      - redis
+      - web

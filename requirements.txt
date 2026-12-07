@@ -6,4 +6,6 @@ channels
 channels-redis
 aiohttp
 daphne
+celery
+redis
 requests

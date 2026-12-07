@@ -49,15 +49,15 @@
       <div class="stat-cards">
         <div class="stat-card card">
           <div class="label">Best move</div>
-          <div class="value good">{{ scan.best_move|default:"—" }}</div>
+          <div class="value good" data-analysis-best-move>{{ scan.best_move|default:"—" }}</div>
         </div>
         <div class="stat-card card">
           <div class="label">Evaluation</div>
-          <div class="value">{{ scan.evaluation|default:"—" }}</div>
+          <div class="value" data-analysis-evaluation>{{ scan.evaluation|default:"—" }}</div>
         </div>
         <div class="stat-card card">
           <div class="label">Side to move</div>
-          <div class="value">{% if scan.side_to_move == "w" %}White{% else %}Black{% endif %}</div>
+          <div class="value" data-analysis-turn>{% if scan.side_to_move == "w" %}White{% else %}Black{% endif %}</div>
         </div>
       </div>
 
@@ -65,6 +65,19 @@
         <div class="kv-row">
           <div class="kv-label">FEN</div>
           <div class="kv-value">{% if scan.fen %}<div class="fen-box" id="fenText">{{ scan.fen }}</div>{% else %}<span class="muted">No FEN generated.</span>{% endif %}</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-label">Opening</div>
+          <div class="kv-value">
+            {% if scan.opening_name %}
+              <span class="opening-line">
+                <span class="opening-name">{{ scan.opening_name }}</span>
+                {% if scan.eco_code %}<span class="badge-eco" title="Encyclopaedia of Chess Openings code">{{ scan.eco_code }}</span>{% endif %}
+              </span>
+            {% else %}
+              <span class="opening-unknown">Unknown Opening</span>
+            {% endif %}
+          </div>
         </div>
         <div class="kv-row">
           <div class="kv-label">Status</div>
@@ -93,12 +106,13 @@
         <div class="board-ranks" aria-hidden="true">
           <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
         </div>
-        <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-best-move="{{ scan.best_move_san|default:scan.best_move }}" data-piece-url="{% static 'chess/pieces/' %}"></div>
+        <div class="board board-large" data-fen-board data-fen="{{ scan.fen }}" data-best-move="{{ scan.best_move_san|default:scan.best_move }}" data-piece-url="{% static 'chess/pieces/' %}" data-analyze-url="{% url 'analyze_fen_api' %}" aria-label="Editable chess board"></div>
         <div class="board-files" aria-hidden="true">
           <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
         </div>
       </div>
     </div>
+    <p class="board-hint">Click a piece to see its legal moves · drag to correct the position · Shift-click or double-click any square to edit pieces.</p>
     <div class="board-actions">
       <button class="btn btn-secondary" type="button" id="copyFen">Copy FEN</button>
       {% if scan.fen %}
@@ -113,6 +127,44 @@
         <button type="submit" class="btn btn-secondary" style="margin-top:12px; width:auto;">Save &amp; Analyze without JS</button>
       </form>
     </noscript>
+  </div>
+</section>
+
+<section class="panel card move-history-panel">
+  <div class="panel-header move-history-header">
+    <div>
+      <div class="eyebrow">Game record</div>
+      <h2>Move History</h2>
+      <p>{% if scan.move_history %}Every move from the imported game, in standard algebraic notation.{% else %}PGN uploads include their full move record.{% endif %}</p>
+    </div>
+  </div>
+  <div class="panel-body move-history-body">
+    {% if scan.move_history %}
+      <div class="move-history-table" role="table" aria-label="Move history">
+        <div class="move-history-head" role="row">
+          <span role="columnheader">White</span>
+          <span role="columnheader">Black</span>
+        </div>
+        <div class="move-history-scroll">
+          {% for move in scan.move_pairs %}
+            <div class="move-history-row" role="row">
+              <span class="move-cell" role="cell">
+                <span class="move-number">{{ move.number }}.</span>
+                <span class="move-san">{{ move.white|default:"—" }}</span>
+              </span>
+              <span class="move-cell" role="cell">
+                <span class="move-san">{{ move.black|default:"—" }}</span>
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% else %}
+      <div class="move-history-empty">
+        <span class="move-history-empty-mark" aria-hidden="true">♞</span>
+        <p>Move history unavailable for image scans.</p>
+      </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

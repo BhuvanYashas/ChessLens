@@ -1,7 +1,9 @@
+import io
 import json
 
 import chess
-from django.http import JsonResponse
+import chess.pgn
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import select_template
 from django.views.decorators.csrf import csrf_exempt
@@ -9,9 +11,8 @@ from django.views.decorators.http import require_POST
 
 from .forms import ScanForm
 from .models import Scan
-from .services.board_parser import parse_board
 from .services.engine import analyze_fen
-from .services.fen_builder import grid_to_fen
+from .tasks import process_scan_task
 
 
 # ---------------------------------------------------------------------------
@@ -77,7 +78,11 @@ def _render_named(request, template_names, context, status=200):
 # ---------------------------------------------------------------------------
 
 def upload_scan(request):
-    """Handle image upload, board parsing, engine analysis, and persistence."""
+    """Handle image upload; heavy processing runs in a background Celery task.
+
+    Save the image, mark the scan PENDING, trigger `process_scan_task`,
+    and immediately redirect to the detail page.
+    """
     if request.method == "POST":
         image = request.FILES.get("image")
         if image is None:
@@ -97,33 +102,9 @@ def upload_scan(request):
         scan = Scan(image=image, side_to_move=side_to_move, status=Scan.Status.PENDING)
         scan.save()  # persist first so the uploaded file has a path on disk
 
-        try:
-            # Parse the uploaded image into a board grid.
-            grid = parse_board(scan.image.path)
-            # Build a FEN from the parsed grid.
-            fen = grid_to_fen(grid)
-            # Respect the side-to-move selected by the user.
-            fen = _apply_side_to_move(fen, side_to_move)
-            # Run engine analysis on the resulting position.
-            analysis = analyze_fen(fen)
+        # Offload heavy image processing + engine analysis to Celery.
+        process_scan_task.delay(scan.pk)
 
-            scan.fen = fen
-            scan.side_to_move = fen.split()[1] if len(fen.split()) > 1 else side_to_move
-            # Confidence JSON produced by the board parser (raw, JSON-safe).
-            scan.confidence = _json_safe(grid)
-            scan.analysis = _json_safe(analysis)
-            scan.eval_cp = analysis.get("eval_cp")
-            scan.mate_in = analysis.get("mate_in")
-            scan.best_move_san = analysis.get("best_move_san") or ""
-            scan.best_move = scan.best_move_san or analysis.get("best_move") or ""
-            evaluation = analysis.get("evaluation")
-            scan.evaluation = "" if evaluation is None else str(evaluation)
-            scan.status = Scan.Status.PROCESSED
-        except Exception as exc:
-            scan.status = Scan.Status.FAILED
-            scan.error_message = str(exc)
-
-        scan.save()
         return redirect("detail", uuid=scan.uuid)
 
     # GET: render an upload form if a template exists, otherwise the home form.
@@ -282,3 +263,162 @@ def analyze_fen_api(request):
             "turn": analysis.get("turn"),
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# PGN import / export
+# ---------------------------------------------------------------------------
+
+def _pgn_text_from_request(request):
+    """Return PGN text from the uploaded file in ``request``.
+
+    Accepts the usual file field names (``pgn``, ``file``, ``pgn_file``,
+    ``upload``) and falls back to any other uploaded file, then to PGN
+    text posted directly as a form field or request body.
+    """
+    uploaded = None
+    for field in ("pgn", "file", "pgn_file", "upload"):
+        uploaded = request.FILES.get(field)
+        if uploaded is not None:
+            break
+    if uploaded is None and request.FILES:
+        uploaded = next(iter(request.FILES.values()))
+
+    if uploaded is not None:
+        content = uploaded.read()
+        if isinstance(content, bytes):
+            return content.decode("utf-8", errors="replace")
+        return str(content)
+
+    for field in ("pgn", "pgn_file", "file"):
+        value = request.POST.get(field)
+        if value:
+            return str(value)
+    try:
+        body = request.body
+    except Exception:
+        # `request.body` is unavailable once form data has been read.
+        body = b""
+    if body:
+        return body.decode("utf-8", errors="replace")
+    return None
+
+
+def _game_move_history(game):
+    """Render a PGN game's moves as SAN with move numbers.
+
+    e.g. ``"1. e4 e5 2. Nf3 Nc6"``. Uses ``game.mainline_moves()``.
+    """
+    board = game.board()          # starting position
+    tokens = []
+    for move in game.mainline_moves():
+        if board.turn == chess.WHITE:
+            tokens.append(f"{board.fullmove_number}.")
+        elif not tokens:
+            tokens.append(f"{board.fullmove_number}...")
+        tokens.append(board.san(move))
+        board.push(move)
+    return " ".join(tokens)
+
+
+def _game_final_fen(game):
+    """Return the FEN of a parsed PGN game's final position.
+
+    ``game.board()`` is the board at the root node (the starting
+    position), so the final position is taken from the end node;
+    game-like objects that only expose ``board()`` are used as a
+    fallback.
+    """
+    fen = None
+    end = getattr(game, "end", None)
+    if callable(end):
+        try:
+            fen = end().board().fen()
+        except Exception:
+            fen = None
+    if not isinstance(fen, str):
+        try:
+            fen = game.board().fen()
+        except Exception:
+            fen = None
+    if fen is None:
+        raise ValueError("Could not determine the final position from the PGN file.")
+    return fen if isinstance(fen, str) else str(fen)
+
+
+@require_POST
+def import_pgn(request):
+    """Import the first game from an uploaded ``.pgn`` file.
+
+    Parses the game with ``chess.pgn.read_game()``, extracts the final
+    position's FEN, runs ``analyze_fen()``, saves the FEN and analysis
+    to a new ``Scan``, and redirects to that scan's detail page.
+    """
+    pgn_text = _pgn_text_from_request(request)
+    if not pgn_text or not pgn_text.strip():
+        return HttpResponseBadRequest("Please provide a .pgn file.")
+
+    try:
+        game = chess.pgn.read_game(io.StringIO(pgn_text))
+    except Exception as exc:
+        return HttpResponseBadRequest(f"Invalid PGN file: {exc}")
+    if game is None:
+        return HttpResponseBadRequest("Invalid PGN file: no game found.")
+
+    try:
+        fen = _game_final_fen(game)
+    except Exception as exc:
+        return HttpResponseBadRequest(f"Invalid PGN file: {exc}")
+
+    parts = fen.split()
+    side_to_move = parts[1] if len(parts) > 1 and parts[1] in ("w", "b") else "w"
+
+    scan = Scan(
+        fen=fen,
+        side_to_move=side_to_move,
+        status=Scan.Status.PENDING,
+        move_history=_game_move_history(game),
+    )
+    try:
+        analysis = analyze_fen(fen)
+        scan.analysis = _json_safe(analysis)
+        scan.eval_cp = analysis.get("eval_cp")
+        scan.mate_in = analysis.get("mate_in")
+        scan.best_move_san = analysis.get("best_move_san") or ""
+        scan.best_move = scan.best_move_san or analysis.get("best_move") or ""
+        evaluation = analysis.get("evaluation")
+        scan.evaluation = "" if evaluation is None else str(evaluation)
+        scan.status = Scan.Status.PROCESSED
+    except Exception as exc:
+        scan.status = Scan.Status.FAILED
+        scan.error_message = str(exc)
+
+    scan.save()
+    return redirect("detail", uuid=scan.uuid)
+
+
+def export_pgn(request, uuid=None, pk=None):
+    """Export a scan's FEN position as a downloadable ``.pgn`` file."""
+    if isinstance(pk, Scan):
+        scan = pk
+    elif isinstance(uuid, Scan):
+        scan = uuid
+    elif pk is not None:
+        scan = get_object_or_404(Scan, pk=pk)
+    elif isinstance(uuid, int):
+        # A primary key passed positionally (instead of a UUID).
+        scan = get_object_or_404(Scan, pk=uuid)
+    else:
+        scan = get_object_or_404(Scan, uuid=uuid)
+
+    fen = (scan.fen or "").strip()
+    try:
+        board = chess.Board(fen) if fen else chess.Board()
+    except (ValueError, TypeError):
+        # Legacy scans may have a blank/invalid FEN; export the start position.
+        board = chess.Board()
+
+    pgn_game = chess.pgn.Game.from_board(board)
+    response = HttpResponse(str(pgn_game), content_type="application/x-chess-pgn")
+    response["Content-Disposition"] = 'attachment; filename="game.pgn"'
+    return response
