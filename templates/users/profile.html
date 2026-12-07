@@ -1,0 +1,108 @@
+{% extends "scans/base.html" %}
+{% block title %}My Profile — ChessLens{% endblock %}
+{% block content %}
+<div class="detail-header">
+  <div>
+    <div class="eyebrow">Account</div>
+    <h1>My Profile</h1>
+    <p>Manage your ChessLens account and Lichess connection.</p>
+  </div>
+</div>
+
+<div class="profile-layout">
+  <section class="panel card profile-panel">
+    <div class="panel-header">
+      <h2>Profile</h2>
+      <p>Your account information.</p>
+    </div>
+    <div class="panel-body">
+      <div class="profile-hero">
+        <div class="profile-avatar-large" aria-hidden="true">
+          {% if request.user.is_authenticated %}
+            {{ request.user.first_name|default:request.user.username|make_list|first|upper }}{{ request.user.last_name|make_list|first|upper }}
+          {% else %}
+            G
+          {% endif %}
+        </div>
+        <div>
+          <div class="profile-name">
+            {% if request.user.is_authenticated %}
+              {{ request.user.get_full_name|default:request.user.username }}
+            {% else %}
+              Guest
+            {% endif %}
+          </div>
+          <div class="profile-sub">
+            {% if request.user.is_authenticated %}
+              {{ request.user.email|default:"No email set" }}
+            {% else %}
+              Sign in to manage your profile.
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="kv" style="margin-top: 20px;">
+        <div class="kv-row">
+          <div class="kv-label">Username</div>
+          <div class="kv-value">{% if request.user.is_authenticated %}{{ request.user.username }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-label">Email</div>
+          <div class="kv-value">{% if request.user.is_authenticated %}{{ request.user.email|default:"—" }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-label">Lichess</div>
+          <div class="kv-value">
+            {% if profile and profile.lichess_username %}
+              {{ profile.lichess_username }}
+            {% else %}
+              Not linked
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel card profile-panel">
+    <div class="panel-header">
+      <h2>Lichess account</h2>
+      <p>Link your Lichess username to show your rating.</p>
+    </div>
+    <div class="panel-body">
+      {% if profile and profile.lichess_rating %}
+      <div class="stat-card card profile-rating-card">
+        <div class="label">Lichess rating</div>
+        <div class="value good">{{ profile.lichess_rating }}</div>
+      </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'profile' %}" class="profile-form">
+        {% csrf_token %}
+        <label class="field-label" for="lichessUsername">Lichess Username</label>
+        <input
+          id="lichessUsername"
+          class="live-input profile-input"
+          type="text"
+          name="lichess_username"
+          value="{% if profile %}{{ profile.lichess_username }}{% endif %}"
+          placeholder="e.g. DrNykterstein"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <div class="board-actions" style="justify-content:flex-start; margin-top: 16px;">
+          <button type="submit" class="btn btn-primary" style="width:auto; margin-top:0;">Link Account</button>
+          {% if request.user.is_authenticated %}
+          <a class="btn btn-secondary" href="{% url 'admin:index' %}">Admin Dashboard</a>
+          {% endif %}
+        </div>
+      </form>
+
+      {% if not request.user.is_authenticated %}
+      <p class="live-hint" style="margin-top:14px;">Sign in to link a Lichess account.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

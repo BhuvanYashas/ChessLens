@@ -99,9 +99,17 @@
     });
   }
 
+  function shouldSkipTilt(el) {
+    return !!el.closest('[data-no-tilt]');
+  }
+
   if (!reduceMotion) {
-    document.querySelectorAll(cardSelector).forEach(attachSpotlight);
-    document.querySelectorAll(tiltSelector).forEach(attachTilt);
+    document.querySelectorAll(cardSelector).forEach(function (el) {
+      if (!shouldSkipTilt(el)) attachSpotlight(el);
+    });
+    document.querySelectorAll(tiltSelector).forEach(function (el) {
+      if (!shouldSkipTilt(el)) attachTilt(el);
+    });
   }
 
   /* Custom upload zone: filename + image preview + drag and drop. */
@@ -196,3 +204,37 @@
     });
   }
 })();
+
+  /* Profile dropdown */
+  var avatarBtn = document.getElementById('avatarBtn');
+  var profileDropdown = document.getElementById('profileDropdown');
+  var profileMenu = document.getElementById('profileMenu');
+
+  function closeProfileMenu() {
+    if (!profileDropdown || !avatarBtn) return;
+    profileDropdown.classList.remove('open');
+    avatarBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function openProfileMenu() {
+    if (!profileDropdown || !avatarBtn) return;
+    profileDropdown.classList.add('open');
+    avatarBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  if (avatarBtn && profileDropdown && profileMenu) {
+    avatarBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (profileDropdown.classList.contains('open')) closeProfileMenu();
+      else openProfileMenu();
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!profileMenu.contains(event.target)) closeProfileMenu();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeProfileMenu();
+    });
+  }

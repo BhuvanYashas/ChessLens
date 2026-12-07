@@ -21,7 +21,47 @@
       <a href="{% url 'home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">Scan</a>
       <a href="{% url 'scan_list' %}" class="{% if request.resolver_match.url_name == 'scan_list' or request.resolver_match.url_name == 'scan_detail' %}active{% endif %}">History</a>
       <a href="{% url 'live_spectator' %}" class="{% if request.resolver_match.url_name == 'live_spectator' %}active{% endif %}">Live</a>
-      <a href="/admin/" class="nav-muted">Admin</a>
+
+      <div class="profile-menu" id="profileMenu">
+        <button class="avatar-btn" id="avatarBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Open profile menu">
+          <span class="avatar-initials">
+            {% if request.user.is_authenticated %}
+              {{ request.user.first_name|default:request.user.username|make_list|first|upper }}{{ request.user.last_name|make_list|first|upper }}
+            {% else %}
+              G
+            {% endif %}
+          </span>
+        </button>
+        <div class="profile-dropdown" id="profileDropdown" role="menu" aria-label="Profile menu">
+          <div class="profile-dropdown-head">
+            <div class="profile-dropdown-name">
+              {% if user.is_authenticated %}
+                {{ user.get_full_name|default:user.username }}
+              {% else %}
+                Guest
+              {% endif %}
+            </div>
+            <div class="profile-dropdown-email">
+              {% if user.is_authenticated %}
+                {{ user.email|default:"ChessLens member" }}
+              {% else %}
+                Sign in to access your scans
+              {% endif %}
+            </div>
+          </div>
+
+          {% if user.is_authenticated %}
+            <a class="profile-dropdown-item" role="menuitem" href="{% url 'profile' %}">My Profile</a>
+            <a class="profile-dropdown-item" role="menuitem" href="{% url 'admin:index' %}">Admin Dashboard</a>
+            <form method="post" action="{% url 'admin:logout' %}" class="profile-dropdown-form">
+              {% csrf_token %}
+              <button type="submit" class="profile-dropdown-item profile-dropdown-button" role="menuitem">Sign Out</button>
+            </form>
+          {% else %}
+            <a class="profile-dropdown-item" role="menuitem" href="{% url 'admin:login' %}">Log In</a>
+          {% endif %}
+        </div>
+      </div>
     </nav>
   </header>
   <main class="container">

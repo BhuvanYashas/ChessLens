@@ -76,14 +76,19 @@ class LichessConsumer(AsyncWebsocketConsumer):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.get(url, headers={"Accept": "application/x-ndjson"}) as resp:
-                    # ND-JSON: one JSON object per line; stream as it arrives.
-                    async for raw_line in resp.content:
+                    # ND-JSON: one JSON object per line; read line-by-line to avoid
+                    # chunk-boundary issues (chunks may split/merge JSON objects).
+                    while True:
+                        raw_line = await resp.content.readline()
+                        if not raw_line:
+                            break
                         line = raw_line.decode("utf-8").strip()
                         if not line:
                             continue
                         try:
                             data = json.loads(line)
                         except json.JSONDecodeError:
+                            logger.error("Failed to parse Lichess JSON line: %s", line)
                             continue
                         fen = data.get("fen")
                         if not fen:

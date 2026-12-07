@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'channels',
     'scans',
     'live',
+    'users',
 ]
 
 MIDDLEWARE = [
