@@ -24,6 +24,7 @@ urlpatterns = [
     path('live/', include('live.urls')),
     path('profile/', include('users.urls')),
     path('', include('scans.urls')),
+    path('', include('play.urls')),
 ]
 
 if settings.DEBUG:

@@ -27,6 +27,7 @@ class Scan(models.Model):
     opening_name = models.CharField(max_length=150, blank=True)
     eco_code = models.CharField(max_length=10, blank=True)
     move_history = models.TextField(blank=True)
+    eval_history = models.JSONField(default=list, blank=True)
     error_message = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

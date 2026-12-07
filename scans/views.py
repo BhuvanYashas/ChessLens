@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 from .forms import ScanForm
 from .models import Scan
 from .services.engine import analyze_fen
-from .tasks import process_scan_task
+from .tasks import process_pgn_review_task, process_scan_task
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +73,23 @@ def _render_named(request, template_names, context, status=200):
     return render(request, template.template.name, context, status=status)
 
 
+def _scan_detail_context(scan):
+    """Build the shared context for a scan's detail page."""
+    grid = _fen_to_grid(scan.fen)
+    return {
+        "scan": scan,
+        # 8x8 grid array for the frontend (aliases for convenience).
+        "board": grid,
+        "grid": grid,
+        "fen_grid": grid,
+        "board_grid": grid,
+        "fen_board": grid,
+        # True when parsing produced no position at all. The board still
+        # renders as an editable empty grid so the user can set it up.
+        "needs_manual_setup": not any(cell for row in grid for cell in row),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Views
 # ---------------------------------------------------------------------------
@@ -127,31 +144,12 @@ def home(request):
 def detail(request, uuid):
     """Render the detail page for a scan, keyed by its UUID."""
     scan = get_object_or_404(Scan, uuid=uuid)
-    grid = _fen_to_grid(scan.fen)
-    context = {
-        "scan": scan,
-        # 8x8 grid array for the frontend (aliases for convenience).
-        "board": grid,
-        "grid": grid,
-        "fen_grid": grid,
-        "board_grid": grid,
-        "fen_board": grid,
-    }
-    return render(request, "scans/detail.html", context)
+    return render(request, "scans/detail.html", _scan_detail_context(scan))
 
 
 def scan_detail(request, pk):
     scan = get_object_or_404(Scan, pk=pk)
-    grid = _fen_to_grid(scan.fen)
-    context = {
-        "scan": scan,
-        "board": grid,
-        "grid": grid,
-        "fen_grid": grid,
-        "board_grid": grid,
-        "fen_board": grid,
-    }
-    return render(request, "scans/detail.html", context)
+    return render(request, "scans/detail.html", _scan_detail_context(scan))
 
 
 def history(request):
@@ -379,21 +377,10 @@ def import_pgn(request):
         status=Scan.Status.PENDING,
         move_history=_game_move_history(game),
     )
-    try:
-        analysis = analyze_fen(fen)
-        scan.analysis = _json_safe(analysis)
-        scan.eval_cp = analysis.get("eval_cp")
-        scan.mate_in = analysis.get("mate_in")
-        scan.best_move_san = analysis.get("best_move_san") or ""
-        scan.best_move = scan.best_move_san or analysis.get("best_move") or ""
-        evaluation = analysis.get("evaluation")
-        scan.evaluation = "" if evaluation is None else str(evaluation)
-        scan.status = Scan.Status.PROCESSED
-    except Exception as exc:
-        scan.status = Scan.Status.FAILED
-        scan.error_message = str(exc)
-
     scan.save()
+
+    # Game review: analyze every move in a background Celery task.
+    process_pgn_review_task.delay(scan.pk)
     return redirect("detail", uuid=scan.uuid)
 
 

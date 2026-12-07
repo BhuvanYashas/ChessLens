@@ -15,8 +15,11 @@ def _find_stockfish() -> str | None:
     return None
 
 
-def analyze_fen(fen: str) -> dict:
+def analyze_fen(fen: str, depth: int = 14) -> dict:
     """Analyze a FEN position and return engine evaluation data.
+
+    ``depth`` sets the search depth (``chess.engine.Limit(depth=...)``);
+    callers needing speed can request a shallow search, e.g. ``depth=10``.
 
     Always returns a dict. Score values are from the point of view of the
     side to move. In addition to the core keys, the result includes:
@@ -62,7 +65,7 @@ def analyze_fen(fen: str) -> dict:
         import chess.engine
 
         with chess.engine.SimpleEngine.popen_uci(engine_path) as engine:
-            info = engine.analyse(board, chess.engine.Limit(depth=14))
+            info = engine.analyse(board, chess.engine.Limit(depth=depth))
             score = info.get("score")
             pv = info.get("pv", [])
 

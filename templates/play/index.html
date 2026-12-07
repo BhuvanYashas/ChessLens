@@ -1,0 +1,111 @@
+{% extends "scans/base.html" %}
+{% load static %}
+{% block title %}Play vs Stockfish — ChessLens{% endblock %}
+{% block content %}
+<div class="detail-header">
+  <div>
+    <div class="eyebrow">Play vs Stockfish</div>
+    <h1>Take on the engine</h1>
+    <p>Pick a side, play your moves, and study the opening as it unfolds.</p>
+  </div>
+</div>
+
+<div class="detail-top-grid play-grid">
+  <aside class="panel card play-sidebar" data-no-tilt>
+    <div class="panel-header">
+      <div class="eyebrow">Game controls</div>
+      <h2>Your game</h2>
+      <p>Hints and evaluation come straight from the engine.</p>
+    </div>
+    <div class="panel-body play-sidebar-body">
+      <div class="play-toggle-row">
+        <div class="play-toggle-copy">
+          <span class="play-toggle-title">Play as White</span>
+          <span class="play-toggle-note" id="playSideNote">You are playing White</span>
+        </div>
+        <button class="play-switch" id="playColorToggle" type="button" role="switch" aria-checked="true" aria-label="Play as White">
+          <span class="play-switch-knob"></span>
+        </button>
+      </div>
+
+      <div class="play-turn" aria-live="polite">
+        <div class="play-turn-head">
+          <span class="play-block-label">Current turn</span>
+          <span class="play-turn-dot" id="playTurnDot" aria-hidden="true"></span>
+        </div>
+        <div class="play-turn-value" id="playTurn">White <span class="play-turn-owner">(you)</span></div>
+      </div>
+
+      <div class="play-eval-block">
+        <div class="play-block-head">
+          <span class="play-block-label">Engine evaluation</span>
+        </div>
+        <div class="live-eval-labels play-eval-labels">
+          <span>White</span>
+          <span class="live-eval-center" id="playEvalLabel">0.00</span>
+          <span>Black</span>
+        </div>
+        <div class="eval-bar-track" id="playEvalTrack" style="--white-pct: 50%;" role="img" aria-label="Evaluation 0.00, equal position">
+          <div class="eval-bar-white" id="playEvalWhite"></div>
+          <div class="eval-bar-black"></div>
+        </div>
+      </div>
+
+      <div class="play-actions">
+        <div class="play-status" id="playEngineStatus" data-state="idle" role="status" aria-live="polite">
+          <span class="play-status-dot" aria-hidden="true"></span>
+          <span id="playEngineStatusText">Your move.</span>
+        </div>
+        <button class="btn btn-primary play-hint-btn" id="playHintBtn" type="button">Hint</button>
+        <p class="play-hint-note" id="playHintNote" aria-live="polite"></p>
+      </div>
+
+      <button class="btn btn-secondary play-new-btn" id="playNewGameBtn" type="button">New game</button>
+    </div>
+  </aside>
+
+  <div class="play-main">
+    <section class="panel card board-panel play-board-panel" data-no-tilt>
+      <div class="panel-header board-panel-header">
+        <div>
+          <div class="eyebrow">Board</div>
+          <h2>Play vs Stockfish</h2>
+          <p>Drag or click a piece to move. The board flips when you play Black.</p>
+        </div>
+      </div>
+      <div class="panel-body board-panel-body">
+        <div class="board-stage">
+          <div class="board-frame">
+            <div class="board-ranks" id="playRanks" aria-hidden="true"></div>
+            <div class="board board-large play-board" id="playBoard" data-play-board data-piece-url="{% static 'chess/pieces/' %}" data-engine-url="{% url 'engine_move_api' %}" data-opening-url="{% url 'opening_guide_api' %}" aria-label="Play chess board"></div>
+            <div class="board-files" id="playFiles" aria-hidden="true"></div>
+          </div>
+        </div>
+        <p class="board-hint">Click a piece to see its legal moves · drag to move · an orange glow marks a hint.</p>
+      </div>
+    </section>
+
+    <section class="panel card opening-guide-panel" id="openingGuidePanel" data-no-tilt>
+      <div class="panel-header">
+        <div class="eyebrow">Opening book</div>
+        <h2>Opening Guide</h2>
+        <p>Community results for the position on the board.</p>
+      </div>
+      <div class="panel-body opening-guide-body">
+        <div class="opening-current">
+          <span class="opening-current-label">Current opening</span>
+          <span class="opening-current-name" id="playOpeningName">—</span>
+        </div>
+        <div class="opening-moves" id="playOpeningMoves" aria-live="polite">
+          <p class="opening-empty">Make a move to see the opening and the most popular continuations.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="play-toasts" id="playToasts" aria-live="polite" aria-atomic="false"></div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'chess/js/play.js' %}"></script>
+{% endblock %}

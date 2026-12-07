@@ -1,7 +1,11 @@
 """Background tasks for scan processing (Celery)."""
+import io
 import json
 import logging
+from urllib.parse import quote
 
+import chess
+import chess.pgn
 import requests
 from celery import shared_task
 
@@ -11,6 +15,15 @@ from .services.engine import analyze_fen
 from .services.fen_builder import grid_to_fen
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+EMPTY_BOARD_FEN = "8/8/8/8/8/8/8/8 w - - 0 1"
+
+
+def _fen_has_pieces(fen: str) -> bool:
+    """Return True if the FEN placement contains any piece letter."""
+    placement = (fen or "").strip().split()[0] if (fen or "").strip() else ""
+    return any(ch.isalpha() for ch in placement)
 
 
 def _json_safe(value):
@@ -53,8 +66,9 @@ def fetch_opening_info(fen):
         return dict(_EMPTY_OPENING)
 
     try:
+        # A FEN contains `/` and spaces, so it must be URL-encoded.
         response = requests.get(
-            f"{LICHESS_EXPLORER_MASTERS_URL}?fen={fen}",
+            f"{LICHESS_EXPLORER_MASTERS_URL}?fen={quote(fen, safe='')}",
             headers={"Accept": "application/json"},
             timeout=LICHESS_EXPLORER_TIMEOUT,
         )
@@ -99,6 +113,13 @@ def process_scan_task(scan_id):
         fen = grid_to_fen(grid)
         # Respect the side-to-move selected by the user.
         fen = _apply_side_to_move(fen, side_to_move)
+
+        # If parsing produced no pieces, fall back to the standard starting
+        # position so the UI still renders an editable board.
+        if not _fen_has_pieces(fen):
+            logger.warning("parse_board returned no pieces for scan %s; using default start FEN", scan_id)
+            fen = _apply_side_to_move(DEFAULT_START_FEN, side_to_move)
+
         # Run engine analysis (Stockfish) on the resulting position.
         analysis = analyze_fen(fen)
 
@@ -120,9 +141,130 @@ def process_scan_task(scan_id):
         scan.status = Scan.Status.PROCESSED
         scan.error_message = ""
     except Exception as exc:
+        # Ensure the UI always has a usable FEN for manual editing.
+        if not _fen_has_pieces(scan.fen):
+            scan.fen = DEFAULT_START_FEN
         scan.status = Scan.Status.FAILED
         scan.error_message = str(exc)
         logger.exception("process_scan_task failed for scan %s", scan_id)
 
     scan.save()
     return {"scan_id": scan.pk, "status": scan.status, "fen": scan.fen}
+
+
+# ---------------------------------------------------------------------------
+# Game Review: per-move evaluation + move classification
+# ---------------------------------------------------------------------------
+
+REVIEW_DEPTH = 10            # shallow search per position for speed
+INACCURACY_THRESHOLD_CP = 100  # centipawn swing against the player => Inaccuracy
+BLUNDER_THRESHOLD_CP = 300   # centipawn swing against the player => Blunder
+MATE_SCORE = 10000           # centipawn stand-in magnitude for forced mate
+
+
+def _eval_value(result):
+    """Scalar eval (centipawns) for one `analyze_fen` result.
+
+    Uses `eval_cp`, or `mate_in` converted to a (signed, magnitude-
+    preserving) mate score when no `eval_cp` is present; `0` otherwise.
+    """
+    if not isinstance(result, dict):
+        return 0
+    mate = result.get("mate_in")
+    if mate is not None:
+        try:
+            mate = int(mate)
+        except (TypeError, ValueError):
+            mate = 0
+        return (MATE_SCORE - abs(mate)) * (1 if mate > 0 else -1)
+    eval_cp = result.get("eval_cp")
+    if eval_cp is not None:
+        try:
+            return int(eval_cp)
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def _review_move_history(move_history, depth=REVIEW_DEPTH):
+    """Replay `move_history`, evaluate every position, classify moves.
+
+    Rebuilds the game from flat SAN `move_history` ("1. e4 e5 ...") with
+    `chess.pgn.read_game`, runs `analyze_fen(fen, depth=depth)` on the
+    position after every move, and returns
+    `[{"move": n, "eval": <eval_cp-or-mate-score>, "turn": "w"|"b",
+    "label": "Best"|"Inaccuracy"|"Blunder"}, ...]`.
+
+    ``eval`` is from the point of view of the side to move *after* the
+    move (its ``turn``). Because that side alternates every ply, the loss
+    for the player who just moved is ``previous_eval + current_eval``: the
+    previous position's score is from the mover's point of view, while the
+    current position's score is from the opponent's.
+
+    A move is an **Inaccuracy** at `INACCURACY_THRESHOLD_CP` (100) and a
+    **Blunder** at `BLUNDER_THRESHOLD_CP` (300) centipawns of loss.
+    """
+    if not move_history or not move_history.strip():
+        return []
+
+    try:
+        game = chess.pgn.read_game(io.StringIO(move_history.strip()))
+    except Exception:
+        logger.exception("Could not parse move_history for review")
+        return []
+    if game is None:
+        return []
+
+    board = game.board()                 # starting position
+    eval_history = []
+    previous_eval = None
+
+    for move in game.mainline_moves():
+        board.push(move)
+        result = analyze_fen(board.fen(), depth=depth)
+        current_eval = _eval_value(result)
+
+        label = "Best"
+        if previous_eval is not None:
+            # `previous_eval` is from the mover's point of view and
+            # `current_eval` is from the opponent's, so add them to get
+            # the centipawn loss for the move that was just played.
+            loss = previous_eval + current_eval
+            if loss >= BLUNDER_THRESHOLD_CP:
+                label = "Blunder"
+            elif loss >= INACCURACY_THRESHOLD_CP:
+                label = "Inaccuracy"
+
+        eval_history.append(
+            {
+                "move": len(eval_history) + 1,
+                "eval": current_eval,
+                "turn": "w" if board.turn == chess.WHITE else "b",
+                "label": label,
+            }
+        )
+        previous_eval = current_eval
+
+    return eval_history
+
+
+@shared_task
+def process_pgn_review_task(scan_id):
+    """Full game review: per-move eval history + move classification.
+
+    Fetch `Scan`, rebuild the game from `scan.move_history`, analyze
+    every move shallowly, and save `scan.eval_history`.
+    """
+    scan = Scan.objects.get(pk=scan_id)
+    try:
+        eval_history = _review_move_history(scan.move_history or "")
+        scan.eval_history = _json_safe(eval_history)
+        scan.status = Scan.Status.PROCESSED
+        scan.error_message = ""
+    except Exception as exc:
+        scan.status = Scan.Status.FAILED
+        scan.error_message = str(exc)
+        logger.exception("process_pgn_review_task failed for scan %s", scan_id)
+
+    scan.save()
+    return {"scan_id": scan.pk, "status": scan.status, "eval_history": scan.eval_history}

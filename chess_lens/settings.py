@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'scans',
     'live',
     'users',
+    'play',
 ]
 
 MIDDLEWARE = [

@@ -64,7 +64,9 @@
       <div class="kv">
         <div class="kv-row">
           <div class="kv-label">FEN</div>
-          <div class="kv-value">{% if scan.fen %}<div class="fen-box" id="fenText">{{ scan.fen }}</div>{% else %}<span class="muted">No FEN generated.</span>{% endif %}</div>
+          <div class="kv-value">
+            <div class="fen-box{% if needs_manual_setup %} is-empty{% endif %}" id="fenText">{% if scan.fen %}{{ scan.fen }}{% else %}No FEN generated.{% endif %}</div>
+          </div>
         </div>
         <div class="kv-row">
           <div class="kv-label">Opening</div>
@@ -101,6 +103,12 @@
     </div>
   </div>
   <div class="panel-body board-panel-body">
+    {% if needs_manual_setup or not scan.fen %}
+    <div class="board-setup-banner" role="alert">
+      <span class="board-setup-banner-icon" aria-hidden="true">♟</span>
+      <p>We couldn't automatically detect the pieces on this board. Please use the manual editor below to set up the position.</p>
+    </div>
+    {% endif %}
     <div class="board-stage">
       <div class="board-frame">
         <div class="board-ranks" aria-hidden="true">
@@ -112,7 +120,13 @@
         </div>
       </div>
     </div>
-    <p class="board-hint">Click a piece to see its legal moves · drag to correct the position · Shift-click or double-click any square to edit pieces.</p>
+    <p class="board-hint">
+      {% if needs_manual_setup %}
+      Click any square to choose a piece · drag pieces to reposition them · Shift-click or double-click to edit.
+      {% else %}
+      Click a piece to see its legal moves · drag to correct the position · Shift-click or double-click any square to edit pieces.
+      {% endif %}
+    </p>
     <div class="board-actions">
       <button class="btn btn-secondary" type="button" id="copyFen">Copy FEN</button>
       {% if scan.fen %}
@@ -130,12 +144,70 @@
   </div>
 </section>
 
+{% if scan.eval_history %}
+<section class="panel card eval-panel" aria-labelledby="evalGraphTitle" data-eval-panel>
+  <div class="panel-header eval-panel-header">
+    <div class="eval-panel-heading">
+      <div class="eyebrow">Game review</div>
+      <h2 id="evalGraphTitle">Evaluation Graph</h2>
+      <p>Engine evaluation after every move. Above the zero line favours White; below favours Black.</p>
+    </div>
+    <div class="eval-legend" aria-label="Evaluation graph legend">
+      <span class="eval-legend-item"><span class="eval-legend-dot is-white" aria-hidden="true"></span>White advantage</span>
+      <span class="eval-legend-item"><span class="eval-legend-dot is-black" aria-hidden="true"></span>Black advantage</span>
+    </div>
+  </div>
+  <div class="panel-body eval-panel-body">
+    <div class="eval-summary" aria-label="Game review summary">
+      <div class="eval-summary-item">
+        <span class="eval-summary-label">Moves analysed</span>
+        <span class="eval-summary-value" data-eval-move-count>—</span>
+      </div>
+      <div class="eval-summary-item">
+        <span class="eval-summary-label">Final eval</span>
+        <span class="eval-summary-value" data-eval-final>—</span>
+      </div>
+      <div class="eval-summary-item">
+        <span class="eval-summary-label">Inaccuracies</span>
+        <span class="eval-summary-value is-inaccuracy" data-eval-inaccuracies>—</span>
+      </div>
+      <div class="eval-summary-item">
+        <span class="eval-summary-label">Blunders</span>
+        <span class="eval-summary-value is-blunder" data-eval-blunders>—</span>
+      </div>
+    </div>
+    <div class="eval-chart-shell">
+      <div class="eval-chart" data-eval-chart role="img" aria-label="Evaluation graph per move">
+        <div class="eval-chart-loading">Drawing evaluation graph…</div>
+      </div>
+    </div>
+    <div class="eval-chart-foot">
+      <span>Evaluations in centipawns · 0 = equal position</span>
+      <span>Forced mates are pinned to the ±1000 edge.</span>
+    </div>
+  </div>
+</section>
+{{ scan.eval_history|json_script:"eval-data" }}
+{% else %}
+<div class="game-review-fallback" role="status">
+  <span class="game-review-fallback-mark" aria-hidden="true">♟</span>
+  <p>Game Review is only available for PGN uploads.</p>
+</div>
+{% endif %}
+
 <section class="panel card move-history-panel">
   <div class="panel-header move-history-header">
     <div>
       <div class="eyebrow">Game record</div>
       <h2>Move History</h2>
       <p>{% if scan.move_history %}Every move from the imported game, in standard algebraic notation.{% else %}PGN uploads include their full move record.{% endif %}</p>
+      {% if scan.eval_history %}
+      <div class="move-history-legend" aria-label="Move classification legend">
+        <span class="move-history-legend-item"><span class="move-eval-dot is-best" aria-hidden="true"></span>Best / Great</span>
+        <span class="move-history-legend-item"><span class="move-eval-dot is-inaccuracy" aria-hidden="true"></span>Inaccuracy</span>
+        <span class="move-history-legend-item"><span class="move-eval-dot is-blunder" aria-hidden="true"></span>Blunder</span>
+      </div>
+      {% endif %}
     </div>
   </div>
   <div class="panel-body move-history-body">
@@ -169,6 +241,10 @@
 </section>
 {% endblock %}
 {% block scripts %}
+{% if scan.eval_history %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'chess/js/game-review.js' %}"></script>
+{% endif %}
 <script>
   const btn = document.getElementById('copyFen');
   const fen = document.getElementById('fenText');

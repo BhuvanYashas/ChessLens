@@ -8,6 +8,7 @@
   var activeSquare = null;
   var activeBoard = null;
   var pickerEl = null;
+  var pickerDragActive = false;
 
   // Click-to-move state. `selectedSquare` is the DOM square that owns the
   // legal-move highlights; `selectedRC` mirrors its board indices.
@@ -106,7 +107,10 @@
     boardEl.setAttribute('data-fen', fen);
 
     var fenText = document.getElementById('fenText');
-    if (fenText) fenText.textContent = fen;
+    if (fenText) {
+      fenText.textContent = fen;
+      fenText.classList.remove('is-empty');
+    }
 
     var lichess = document.querySelector('a[href*="lichess.org/analysis"]');
     if (lichess) lichess.href = 'https://lichess.org/analysis/' + encodeURIComponent(fen);
@@ -124,6 +128,7 @@
   function closePicker() {
     if (pickerEl && pickerEl.parentNode) pickerEl.parentNode.removeChild(pickerEl);
     pickerEl = null;
+    pickerDragActive = false;
     if (activeSquare) activeSquare.classList.remove('active');
     activeSquare = null;
     activeBoard = null;
@@ -180,11 +185,28 @@
     PICKER_ORDER.forEach(function (piece) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.title = 'Place ' + PIECE_NAMES[piece];
-      btn.setAttribute('aria-label', 'Place ' + PIECE_NAMES[piece]);
+      btn.draggable = true;
+      btn.title = 'Drag or click to place ' + PIECE_NAMES[piece];
+      btn.setAttribute('aria-label', 'Drag or click to place ' + PIECE_NAMES[piece]);
       btn.appendChild(makePieceImg(base, piece, ''));
       btn.addEventListener('click', function () {
         setPiece(boardEl, row, col, piece);
+      });
+      btn.addEventListener('dragstart', function (event) {
+        if (!event.dataTransfer) {
+          event.preventDefault();
+          return;
+        }
+        event.stopPropagation();
+        pickerDragActive = true;
+        event.dataTransfer.effectAllowed = 'copyMove';
+        event.dataTransfer.setData('text/plain', JSON.stringify({
+          piece: piece,
+          fromPiecePicker: true
+        }));
+      });
+      btn.addEventListener('dragend', function () {
+        pickerDragActive = false;
       });
       picker.appendChild(btn);
     });
@@ -240,7 +262,11 @@
       var raw = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
       if (!raw) return null;
       var source = JSON.parse(raw);
-      if (!source || typeof source.row !== 'number' || typeof source.col !== 'number') return null;
+      if (!source) return null;
+      if (source.fromPiecePicker) {
+        return PIECE_NAMES[source.piece] ? source : null;
+      }
+      if (typeof source.row !== 'number' || typeof source.col !== 'number') return null;
       if (!inBounds(source.row, source.col)) return null;
       return source;
     } catch (err) {
@@ -625,6 +651,12 @@
 
     var fen = boardEl.getAttribute('data-fen') || '';
     if (!fen) return;
+
+    // A manual setup may be incomplete (for example only one king has
+    // been placed). Stockfish rejects those positions, so wait until both
+    // kings exist before requesting analysis.
+    var placement = fen.split(/\s+/)[0] || '';
+    if (placement.indexOf('K') === -1 || placement.indexOf('k') === -1) return;
 
     if (boardEl._analysisTimer) {
       window.clearTimeout(boardEl._analysisTimer);
@@ -1041,6 +1073,10 @@
         boardEl._suppressClickUntil = Date.now() + 350;
 
         if (!source) return;
+        if (source.fromPiecePicker) {
+          setPiece(boardEl, toRow, toCol, source.piece);
+          return;
+        }
         requestMove(boardEl, Number(source.row), Number(source.col), toRow, toCol);
       }
     };
@@ -1059,9 +1095,14 @@
     var rows = fenToRows(fen);
     el.innerHTML = '';
 
+    // If FEN is missing/invalid, fall back to an empty 8x8 board so the user
+    // can manually place pieces with the editor instead of seeing an error.
     if (!rows || rows.some(function (r) { return r === null; })) {
-      el.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:30px">Invalid or missing FEN.</div>';
-      return;
+      fen = '8/8/8/8/8/8/8/8 w - - 0 1';
+      el.setAttribute('data-fen', fen);
+      rows = fenToRows(fen);
+      var fenText = document.getElementById('fenText');
+      if (fenText && !fenText.textContent.trim()) fenText.textContent = fen;
     }
 
     el._rows = rows;
@@ -1109,5 +1150,7 @@
     }
   });
   window.addEventListener('resize', closePicker);
-  window.addEventListener('scroll', closePicker, true);
+  window.addEventListener('scroll', function () {
+    if (!pickerDragActive) closePicker();
+  }, true);
 })();
