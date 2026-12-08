@@ -5,6 +5,8 @@ db.sqlite3
 media/
 .DS_Store
 *.sqlite3
+staticfiles/        # collectstatic output
+~$*                 # Office temporary lock files
 # Environment / secrets
 .env
 .env.*
@@ -15,3 +17,4 @@ media/
 *.key
 *.pem
 secrets/
+"staticfiles/" 
