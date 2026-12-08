@@ -111,6 +111,16 @@ STATIC_ROOT_OVERRIDE = _env_str('STATIC_ROOT')   # applied to STATIC_ROOT below
 MEDIA_ROOT_OVERRIDE = _env_str('MEDIA_ROOT')     # applied to MEDIA_ROOT below
 
 # ---------------------------------------------------------------------------
+# Production hardening
+# ---------------------------------------------------------------------------
+
+if _IS_PRODUCTION:
+    # Railway (and most PaaS) terminate TLS at the proxy.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+# ---------------------------------------------------------------------------
 # Fail-fast production validation
 # ---------------------------------------------------------------------------
 
@@ -262,11 +272,22 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'  # `collectstatic` output; served by WhiteNoise
 if STATIC_ROOT_OVERRIDE:
     STATIC_ROOT = Path(STATIC_ROOT_OVERRIDE)
+
+# Production static files: compress + cache-bust, served by WhiteNoise.
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'   # legacy alias
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 MEDIA_URL = os.environ.get('MEDIA_URL', '/media/')
 MEDIA_ROOT = BASE_DIR / 'media'
