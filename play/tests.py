@@ -22,6 +22,19 @@ RELAY_PAYLOAD = {
 }
 
 
+class PlayPageTests(TestCase):
+    def test_game_over_modal_and_reset_controls_render(self):
+        response = self.client.get(reverse("play"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="gameOverModal"')
+        self.assertContains(response, 'id="playAgainBtn"')
+        self.assertContains(response, 'id="quickReviewBtn"')
+        self.assertContains(response, "New Game / Reset")
+        self.assertContains(response, 'data-import-url="/scans/import-pgn/"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+
 class EngineDifficultyTests(TestCase):
     def _fake_engine(self):
         engine = MagicMock()
@@ -67,12 +80,15 @@ class EngineDifficultyTests(TestCase):
             response = self._post()
 
         self.assertEqual(response.status_code, 200)
-        engine.configure.assert_called_once_with({"Skill Level": 8})
+        engine.configure.assert_called_once_with(
+            {"Skill Level": views.ELO_SKILL_LEVELS[views.DEFAULT_ELO]}
+        )
 
 
 class OpeningGuideApiTests(TestCase):
     def setUp(self):
         cache.clear()
+
     def _post(self, fen=START_FEN):
         return self.client.post(
             reverse("opening_guide_api"),

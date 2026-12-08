@@ -110,7 +110,7 @@
             </svg>
             <span id="playHintLabel">Hint</span>
           </button>
-          <button class="btn btn-secondary play-toolbar-btn" id="playNewGameBtn" type="button">New Game</button>
+          <button class="btn btn-secondary play-toolbar-btn" id="playNewGameBtn" type="button">New Game / Reset</button>
           <button class="btn btn-secondary play-toolbar-btn" id="playFlipBtn" type="button">Flip Board</button>
         </div>
         <p class="play-hint-note" id="playHintNote" aria-live="polite"></p>
@@ -134,6 +134,27 @@
         </div>
       </div>
     </section>
+  </div>
+</div>
+
+<div class="game-over-modal" id="gameOverModal" data-result="draw" data-import-url="{% url 'import_pgn' %}" data-history-url="{% url 'scan_list' %}" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="gameOverTitle" aria-describedby="gameOverSubtitle">
+  <div class="game-over-backdrop" aria-hidden="true"></div>
+  <div class="game-over-card" role="document">
+    <div class="game-over-card-glow" aria-hidden="true"></div>
+    <div class="game-over-icon-wrap" aria-hidden="true">
+      <span class="game-over-icon" id="gameOverIcon">♚</span>
+    </div>
+    <div class="eyebrow">Game over</div>
+    <h2 class="game-over-title" id="gameOverTitle">Checkmate!</h2>
+    <p class="game-over-subtitle" id="gameOverSubtitle">White wins</p>
+    <p class="game-over-note" id="gameOverNote"></p>
+    <div class="game-over-actions">
+      <button class="btn btn-primary game-over-btn is-primary" id="playAgainBtn" type="button">Play Again</button>
+      <button class="btn btn-secondary game-over-btn" id="quickReviewBtn" type="button">Quick Review</button>
+    </div>
+    <p class="game-over-hint">Quick Review saves this game and analyzes every move.</p>
+    <p class="game-over-error" id="gameOverError" role="alert" hidden></p>
+    <form class="game-over-csrf" hidden>{% csrf_token %}</form>
   </div>
 </div>
 

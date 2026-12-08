@@ -7,9 +7,10 @@ urlpatterns = [
     # Upload + process a scan (form on home posts to home; this is the named route).
     path("upload/", views.upload_scan, name="upload_scan"),
     # PGN import: upload a .pgn file, analyze its final position, redirect to detail.
-    # (Alias first so `reverse("import_pgn")` resolves to the canonical route.)
-    path("scans/import-pgn/", views.import_pgn, name="import_pgn"),
+    # Keep the canonical route last so `reverse("import_pgn")` resolves to it
+    # (Django uses the last pattern registered under a given name).
     path("import-pgn/", views.import_pgn, name="import_pgn"),
+    path("scans/import-pgn/", views.import_pgn, name="import_pgn"),
     # History of scans, newest first.
     path("scans/", views.scan_list, name="scan_list"),
     path("history/", views.history, name="history"),

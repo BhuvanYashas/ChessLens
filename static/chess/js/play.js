@@ -40,6 +40,24 @@
   var openingMoves = document.getElementById('playOpeningMoves');
   var toastsEl = document.getElementById('playToasts');
 
+  var gameOverModal = document.getElementById('gameOverModal');
+  var gameOverTitle = document.getElementById('gameOverTitle');
+  var gameOverSubtitle = document.getElementById('gameOverSubtitle');
+  var gameOverIcon = document.getElementById('gameOverIcon');
+  var gameOverNote = document.getElementById('gameOverNote');
+  var gameOverError = document.getElementById('gameOverError');
+  var playAgainBtn = document.getElementById('playAgainBtn');
+  var quickReviewBtn = document.getElementById('quickReviewBtn');
+  var gameOverCsrf = gameOverModal
+    ? gameOverModal.querySelector('input[name="csrfmiddlewaretoken"]')
+    : null;
+  var importPgnUrl = gameOverModal
+    ? (gameOverModal.getAttribute('data-import-url') || '/scans/import-pgn/')
+    : '/scans/import-pgn/';
+  var historyUrl = gameOverModal
+    ? (gameOverModal.getAttribute('data-history-url') || '/scans/')
+    : '/scans/';
+
   var game = new window.Chess();
   var playerColor = 'w';
   var orientation = 'w';
@@ -57,6 +75,9 @@
   var sessionToken = 0;      // invalidates callbacks after a new game
   var guideSeq = 0;
   var hintSeq = 0;
+  var lastGameResult = '1/2-1/2';
+  var quickReviewPending = false;
+  var modalReturnFocus = null;
 
   // -------------------------------------------------------------------------
   // Helpers
@@ -606,9 +627,11 @@
       if (data.game_over) {
         busy = false;
         gameOver = true;
+        clearSelection();
+        cancelHint();
         setStatus('Game over', 'over');
         updateControls();
-        showToast(data.message || 'Game over.', 'info');
+        showGameOverModal(gameOverDetails(data, requestedFen));
         return;
       }
 
@@ -627,6 +650,218 @@
     });
   }
 
+  function moveCountText() {
+    var plies = 0;
+    try {
+      plies = game.history().length;
+    } catch (err) {
+      plies = 0;
+    }
+    var moves = Math.ceil(plies / 2);
+    return moves + (moves === 1 ? ' move' : ' moves');
+  }
+
+  function drawDetails(title, subtitle) {
+    return {
+      title: title,
+      subtitle: subtitle,
+      icon: '½',
+      result: '1/2-1/2',
+      tone: 'draw',
+      note: 'Game drawn · ' + moveCountText()
+    };
+  }
+
+  function gameOverDetails(serverData, serverFen) {
+    if (game.in_checkmate()) {
+      var winner = game.turn() === 'w' ? 'Black' : 'White';
+      var playerWon = winner === (playerColor === 'w' ? 'White' : 'Black');
+      return {
+        title: 'Checkmate!',
+        subtitle: winner + ' wins',
+        icon: '♚',
+        result: winner === 'White' ? '1-0' : '0-1',
+        tone: playerWon ? 'win' : 'loss',
+        note: (playerWon ? 'You win' : 'Stockfish wins') + ' · ' + moveCountText()
+      };
+    }
+    if (game.in_stalemate()) return drawDetails('Stalemate', 'Draw — no legal moves');
+    if (game.in_threefold_repetition()) return drawDetails('Draw', 'Threefold repetition');
+    if (game.insufficient_material()) return drawDetails('Draw', 'Insufficient material');
+    if (game.in_draw()) return drawDetails('Draw', 'The game is drawn');
+
+    // Fallback for an engine-reported ending that chess.js does not
+    // classify locally (for example a draw by the seventy-five-move rule).
+    var status = serverData && serverData.status;
+    var result = serverData && serverData.result;
+    if (status === 'checkmate' || result === '1-0' || result === '0-1') {
+      var turn = turnFromFen(serverFen || game.fen());
+      var serverWinner = result === '1-0'
+        ? 'White'
+        : (result === '0-1' ? 'Black' : (turn === 'w' ? 'Black' : 'White'));
+      var serverPlayerWon = serverWinner === (playerColor === 'w' ? 'White' : 'Black');
+      return {
+        title: status === 'checkmate' ? 'Checkmate!' : 'Game Over',
+        subtitle: serverWinner + ' wins',
+        icon: '♚',
+        result: serverWinner === 'White' ? '1-0' : '0-1',
+        tone: serverPlayerWon ? 'win' : 'loss',
+        note: (serverPlayerWon ? 'You win' : 'Stockfish wins') + ' · ' + moveCountText()
+      };
+    }
+    if (status === 'stalemate') return drawDetails('Stalemate', 'Draw — no legal moves');
+    return drawDetails('Game Over', 'The game has ended');
+  }
+
+  function resignDetails() {
+    var engineColor = playerColor === 'w' ? 'Black' : 'White';
+    return {
+      title: 'You Resigned',
+      subtitle: engineColor + ' wins',
+      icon: '⚑',
+      result: playerColor === 'w' ? '0-1' : '1-0',
+      tone: 'loss',
+      note: 'Stockfish wins · ' + moveCountText()
+    };
+  }
+
+  function drawAgreedDetails() {
+    return {
+      title: 'Draw',
+      subtitle: 'Draw agreed',
+      icon: '½',
+      result: '1/2-1/2',
+      tone: 'draw',
+      note: 'Game drawn · ' + moveCountText()
+    };
+  }
+
+  function showGameOverModal(details) {
+    if (!gameOverModal) {
+      showToast(details.title + ' — ' + details.subtitle, details.tone === 'loss' ? 'error' : 'info');
+      return;
+    }
+
+    lastGameResult = details.result || '1/2-1/2';
+    if (gameOverTitle) gameOverTitle.textContent = details.title;
+    if (gameOverSubtitle) gameOverSubtitle.textContent = details.subtitle;
+    if (gameOverIcon) gameOverIcon.textContent = details.icon || '♚';
+    if (gameOverNote) gameOverNote.textContent = details.note || '';
+    if (gameOverError) {
+      gameOverError.textContent = '';
+      gameOverError.hidden = true;
+    }
+    if (quickReviewBtn) {
+      quickReviewBtn.disabled = false;
+      quickReviewBtn.textContent = 'Quick Review';
+    }
+    if (playAgainBtn) playAgainBtn.disabled = false;
+    quickReviewPending = false;
+    gameOverModal.dataset.result = details.tone || 'draw';
+
+    if (!gameOverModal.classList.contains('is-open')) {
+      modalReturnFocus = document.activeElement;
+    }
+    gameOverModal.classList.add('is-open');
+    gameOverModal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('play-modal-open');
+
+    window.setTimeout(function () {
+      if (playAgainBtn) playAgainBtn.focus();
+    }, 100);
+  }
+
+  function hideGameOverModal() {
+    if (!gameOverModal) return;
+    var wasOpen = gameOverModal.classList.contains('is-open');
+    gameOverModal.classList.remove('is-open');
+    gameOverModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('play-modal-open');
+
+    quickReviewPending = false;
+    if (gameOverError) {
+      gameOverError.textContent = '';
+      gameOverError.hidden = true;
+    }
+    if (quickReviewBtn) {
+      quickReviewBtn.disabled = false;
+      quickReviewBtn.textContent = 'Quick Review';
+    }
+    if (playAgainBtn) playAgainBtn.disabled = false;
+
+    if (wasOpen) {
+      var target = modalReturnFocus;
+      if (!target || target === document.body || !target.offsetParent) {
+        target = newGameBtn;
+      }
+      if (target && typeof target.focus === 'function') {
+        try { target.focus(); } catch (err) { /* ignore */ }
+      }
+    }
+    modalReturnFocus = null;
+  }
+
+  function showQuickReviewError(message) {
+    if (!gameOverError) return;
+    gameOverError.textContent = message;
+    gameOverError.hidden = false;
+  }
+
+  function onQuickReview() {
+    if (quickReviewPending) return;
+
+    // Include headers and the result so the exported PGN is valid even if
+    // the game ended before the first move.
+    game.header('Event', 'ChessLens Quick Review');
+    game.header('Site', 'ChessLens');
+    game.header('White', playerColor === 'w' ? 'You' : 'Stockfish');
+    game.header('Black', playerColor === 'b' ? 'You' : 'Stockfish');
+    game.header('Result', lastGameResult);
+
+    var pgn = game.pgn();
+    if (!pgn || !pgn.trim()) {
+      showQuickReviewError('There is no game to review yet.');
+      return;
+    }
+
+    var formData = new FormData();
+    formData.append('pgn_file', new File([pgn], 'review.pgn', { type: 'text/plain' }));
+
+    var csrfToken = gameOverCsrf ? gameOverCsrf.value : '';
+    if (csrfToken) formData.append('csrfmiddlewaretoken', csrfToken);
+
+    quickReviewPending = true;
+    if (quickReviewBtn) {
+      quickReviewBtn.disabled = true;
+      quickReviewBtn.textContent = 'Preparing review…';
+    }
+    if (playAgainBtn) playAgainBtn.disabled = true;
+    if (gameOverError) {
+      gameOverError.textContent = '';
+      gameOverError.hidden = true;
+    }
+
+    fetch(importPgnUrl, {
+      method: 'POST',
+      body: formData,
+      credentials: 'same-origin',
+      headers: csrfToken ? { 'X-CSRFToken': csrfToken } : {}
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error('Import failed (HTTP ' + response.status + ').');
+      }
+      window.location.assign(historyUrl);
+    }).catch(function (err) {
+      quickReviewPending = false;
+      if (quickReviewBtn) {
+        quickReviewBtn.disabled = false;
+        quickReviewBtn.textContent = 'Quick Review';
+      }
+      if (playAgainBtn) playAgainBtn.disabled = false;
+      showQuickReviewError('Could not prepare the review. Please try again.');
+    });
+  }
+
   function finishGameIfOver() {
     if (!game.game_over()) return false;
 
@@ -636,30 +871,13 @@
     clearSelection();
     cancelHint();
 
-    var message = 'Game over.';
-    var type = 'info';
-
-    if (game.in_checkmate()) {
-      var playerWon = game.turn() !== playerColor;
-      message = playerWon ? 'Checkmate — you win!' : 'Checkmate — Stockfish wins.';
-      type = playerWon ? 'success' : 'error';
-    } else if (game.in_stalemate()) {
-      message = 'Draw — stalemate.';
-    } else if (game.in_threefold_repetition()) {
-      message = 'Draw — threefold repetition.';
-    } else if (game.insufficient_material()) {
-      message = 'Draw — insufficient material.';
-    } else if (game.in_draw()) {
-      message = 'Draw.';
-    }
-
     setStatus('Game over', 'over');
     updateControls();
-    showToast(message, type);
+    showGameOverModal(gameOverDetails());
     return true;
   }
 
-  function endGame(message) {
+  function endGame(details) {
     if (gameOver) return;
 
     // Bump the session token so any in-flight engine or hint response is
@@ -675,9 +893,9 @@
     dragSource = null;
 
     renderBoard();
-    setStatus(message, 'over');
+    setStatus(details.title, 'over');
     updateControls();
-    showToast(message, 'info');
+    showGameOverModal(details);
   }
 
   // -------------------------------------------------------------------------
@@ -1018,6 +1236,31 @@
   }
 
   function onKeyDown(event) {
+    var modalOpen = gameOverModal && gameOverModal.classList.contains('is-open');
+    if (modalOpen) {
+      if (event.key === 'Escape' && !quickReviewPending) {
+        event.preventDefault();
+        hideGameOverModal();
+        return;
+      }
+      if (event.key === 'Tab') {
+        var focusables = [playAgainBtn, quickReviewBtn].filter(function (btn) {
+          return btn && !btn.disabled;
+        });
+        if (!focusables.length) return;
+        var first = focusables[0];
+        var last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      return;
+    }
     if (event.key !== 'Escape') return;
     cancelHint();
     clearSelection();
@@ -1039,6 +1282,7 @@
   }
 
   function resetGame() {
+    hideGameOverModal();
     sessionToken += 1;
     hintSeq += 1;
     guideSeq += 1;
@@ -1053,6 +1297,8 @@
     hintPending = false;
     dragSource = null;
     suppressClickUntil = 0;
+    lastGameResult = '1/2-1/2';
+    quickReviewPending = false;
 
     clearHint();
     resetEvaluation();
@@ -1071,11 +1317,11 @@
   }
 
   function onResign() {
-    endGame('You resigned');
+    endGame(resignDetails());
   }
 
   function onOfferDraw() {
-    endGame('Draw agreed');
+    endGame(drawAgreedDetails());
   }
 
   function onFlipBoard() {
@@ -1098,6 +1344,8 @@
     if (resignBtn) resignBtn.addEventListener('click', onResign);
     if (drawBtn) drawBtn.addEventListener('click', onOfferDraw);
     if (colorToggle) colorToggle.addEventListener('click', onToggleColor);
+    if (playAgainBtn) playAgainBtn.addEventListener('click', resetGame);
+    if (quickReviewBtn) quickReviewBtn.addEventListener('click', onQuickReview);
     document.addEventListener('keydown', onKeyDown);
   }
 

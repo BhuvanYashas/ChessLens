@@ -36,9 +36,9 @@ ENGINE_DEPTH = 10
 # Play difficulty selector ELO -> Stockfish "Skill Level" (0-20).
 ELO_SKILL_LEVELS = {
     800: 0,
-    1200: 4,
-    1600: 8,
-    2000: 13,
+    1200: 5,
+    1600: 10,
+    2000: 15,
     2500: 20,
 }
 DEFAULT_ELO = 1600

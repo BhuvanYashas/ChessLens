@@ -16,33 +16,88 @@
       <p>Upload a clear, top-down photo of the board.</p>
     </div>
     <div class="panel-body">
-      <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        <label class="upload-zone card" for="id_image">
-          {{ form.image }}
-          <div class="upload-content">
-            <div class="upload-icon" id="uploadIcon" aria-hidden="true">⬆</div>
-            <img id="uploadPreview" class="upload-preview" alt="Selected board preview" hidden>
-            <div class="upload-title" id="uploadTitle">Drop a board image here</div>
-            <div class="upload-subtitle" id="uploadSubtitle">or click to browse — PNG or JPG, top-down works best</div>
-            <div class="file-name" id="fileName"></div>
-          </div>
-        </label>
-        {% if form.image.errors %}<div class="error-box" style="margin-top:12px;">{{ form.image.errors }}</div>{% endif %}
+      <div class="upload-switcher" role="tablist" aria-label="Upload type">
+        <button
+          type="button"
+          class="upload-switcher-tab"
+          id="imageUploadTab"
+          role="tab"
+          aria-selected="true"
+          aria-controls="imageUploadPanel"
+          tabindex="0"
+        >
+          Upload Image
+        </button>
+        <button
+          type="button"
+          class="upload-switcher-tab"
+          id="pgnUploadTab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="pgnUploadPanel"
+          tabindex="-1"
+        >
+          Upload PGN File
+        </button>
+      </div>
 
-        <label class="field-label">Side to move</label>
-        <div class="radio-group">
-          {% for radio in form.side_to_move %}
-            <div class="radio-pill">
-              {{ radio.tag }}
-              <label for="{{ radio.id_for_label }}"><span class="dot"></span>{{ radio.choice_label }}</label>
+      <div
+        class="upload-switcher-panel"
+        id="imageUploadPanel"
+        role="tabpanel"
+        aria-labelledby="imageUploadTab"
+      >
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <label class="upload-zone card" for="id_image">
+            {{ form.image }}
+            <div class="upload-content">
+              <div class="upload-icon" id="uploadIcon" aria-hidden="true">⬆</div>
+              <img id="uploadPreview" class="upload-preview" alt="Selected board preview" hidden>
+              <div class="upload-title" id="uploadTitle">Drop a board image here</div>
+              <div class="upload-subtitle" id="uploadSubtitle">or click to browse — PNG or JPG, top-down works best</div>
+              <div class="file-name" id="fileName"></div>
             </div>
-          {% endfor %}
-        </div>
-        {% if form.side_to_move.errors %}<div class="error-box" style="margin-top:12px;">{{ form.side_to_move.errors }}</div>{% endif %}
+          </label>
+          {% if form.image.errors %}<div class="error-box" style="margin-top:12px;">{{ form.image.errors }}</div>{% endif %}
 
-        <button type="submit" class="btn btn-primary">Scan &amp; Analyze</button>
-      </form>
+          <label class="field-label">Side to move</label>
+          <div class="radio-group">
+            {% for radio in form.side_to_move %}
+              <div class="radio-pill">
+                {{ radio.tag }}
+                <label for="{{ radio.id_for_label }}"><span class="dot"></span>{{ radio.choice_label }}</label>
+              </div>
+            {% endfor %}
+          </div>
+          {% if form.side_to_move.errors %}<div class="error-box" style="margin-top:12px;">{{ form.side_to_move.errors }}</div>{% endif %}
+
+          <button type="submit" class="btn btn-primary">Scan &amp; Analyze</button>
+        </form>
+      </div>
+
+      <div
+        class="upload-switcher-panel"
+        id="pgnUploadPanel"
+        role="tabpanel"
+        aria-labelledby="pgnUploadTab"
+        hidden
+      >
+        <form
+          class="pgn-import-form"
+          id="pgnImportForm"
+          method="post"
+          action="/scans/import-pgn/"
+          enctype="multipart/form-data"
+        >
+          {% csrf_token %}
+          <label class="pgn-file-field" for="pgnFileInput">
+            <span class="pgn-file-label">PGN file</span>
+            <input type="file" name="pgn_file" id="pgnFileInput" accept=".pgn" required>
+          </label>
+          <button type="submit" class="btn btn-secondary pgn-import-submit">Analyze PGN</button>
+        </form>
+      </div>
     </div>
   </section>
 
@@ -96,4 +151,43 @@
     </div>
   </section>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.upload-switcher-tab'));
+    if (!tabs.length) return;
+
+    function panelFor(tab) {
+      var id = tab.getAttribute('aria-controls');
+      return id ? document.getElementById(id) : null;
+    }
+
+    function activate(tab) {
+      tabs.forEach(function (item) {
+        var selected = item === tab;
+        item.setAttribute('aria-selected', selected ? 'true' : 'false');
+        item.setAttribute('tabindex', selected ? '0' : '-1');
+        var panel = panelFor(item);
+        if (panel) panel.hidden = !selected;
+      });
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        activate(tab);
+      });
+      tab.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        var index = tabs.indexOf(tab);
+        var next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+        next.focus();
+        activate(next);
+      });
+    });
+
+    activate(tabs[0]);
+  })();
+</script>
 {% endblock %}

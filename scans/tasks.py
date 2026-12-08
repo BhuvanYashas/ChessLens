@@ -8,6 +8,7 @@ import chess
 import chess.pgn
 import requests
 from celery import shared_task
+from PIL import Image, UnidentifiedImageError
 
 from .models import Scan
 from .services.board_parser import parse_board
@@ -43,6 +44,33 @@ def _apply_side_to_move(fen: str, side_to_move: str) -> str:
         parts[1] = side_to_move
         return " ".join(parts)
     return fen
+
+
+def _validate_scan_image(scan):
+    """Raise a friendly ``ValueError`` when a scan upload is not an image.
+
+    ``cv2.imread`` silently returns ``None`` for non-image files, which
+    previously let a PGN masquerade as an empty board and finish as a
+    processed scan. Pillow validation makes that failure explicit so
+    ``process_scan_task`` can persist ``Scan.Status.FAILED``.
+    """
+    if not scan.image:
+        raise ValueError("No image file was uploaded for this scan.")
+
+    try:
+        with scan.image.open("rb") as uploaded:
+            with Image.open(uploaded) as image:
+                image.verify()
+    except UnidentifiedImageError as exc:
+        raise ValueError(
+            "The uploaded file is not a valid image. "
+            "Please upload a PNG or JPG board photo."
+        ) from exc
+    except (OSError, SyntaxError) as exc:
+        raise ValueError(
+            "The uploaded image could not be read. "
+            "Please upload a valid PNG or JPG board photo."
+        ) from exc
 
 
 # Lichess opening explorer (masters database).
@@ -105,6 +133,7 @@ def process_scan_task(scan_id):
     scan = Scan.objects.get(pk=scan_id)
 
     try:
+        _validate_scan_image(scan)
         side_to_move = scan.side_to_move if scan.side_to_move in ("w", "b") else "w"
 
         # Parse the uploaded image into a board grid (OpenCV).
@@ -210,16 +239,24 @@ def _review_move_history(move_history, depth=REVIEW_DEPTH):
     try:
         game = chess.pgn.read_game(io.StringIO(move_history.strip()))
     except Exception:
+        # Log AND re-raise so `process_pgn_review_task` marks FAILED
+        # (never silently swallow a rebuild error into empty eval_history).
         logger.exception("Could not parse move_history for review")
-        return []
+        raise
     if game is None:
-        return []
+        raise ValueError("Could not rebuild game from move_history (no game found).")
 
     board = game.board()                 # starting position
     eval_history = []
     previous_eval = None
 
-    for move in game.mainline_moves():
+    moves = list(game.mainline_moves())
+    if not moves:
+        if move_history.strip():
+            raise ValueError("Could not rebuild game from move_history (no moves parsed).")
+        return []
+
+    for move in moves:
         board.push(move)
         result = analyze_fen(board.fen(), depth=depth)
         current_eval = _eval_value(result)
