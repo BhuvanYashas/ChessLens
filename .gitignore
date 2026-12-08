@@ -5,4 +5,13 @@ db.sqlite3
 media/
 .DS_Store
 *.sqlite3
+# Environment / secrets
 .env
+.env.*
+!.env.example
+.env.production
+.env.local
+.env.*.local
+*.key
+*.pem
+secrets/

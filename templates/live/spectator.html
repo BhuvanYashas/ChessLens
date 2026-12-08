@@ -11,7 +11,7 @@
 </div>
 
 <div class="detail-top-grid live-grid live-flat" data-no-tilt>
-  <section class="panel card" data-no-tilt>
+  <section class="panel card live-sidebar" data-no-tilt>
     <div class="panel-header">
       <h2>Connect to a game</h2>
       <p>Paste a Lichess game ID to start spectating.</p>
@@ -31,7 +31,18 @@
             <div class="eyebrow">Lichess TV</div>
             <h3 class="live-games-title">Top live games</h3>
           </div>
-          <button id="refreshLiveGamesBtn" class="btn btn-secondary live-refresh-btn" type="button">Refresh</button>
+          <div class="live-games-actions">
+            <button id="refreshLiveGamesBtn" class="btn btn-secondary live-refresh-btn" type="button">Refresh</button>
+            <button id="liveFocusBtn" class="btn btn-secondary live-focus-btn" type="button" aria-pressed="false" aria-keyshortcuts="F" title="Toggle focus mode (F)">
+              <svg class="live-focus-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+                <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+                <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+              </svg>
+              <span data-focus-label>Focus Mode</span>
+            </button>
+          </div>
         </div>
         <p class="live-hint" style="margin-top:0;">Pick a game to watch instantly.</p>
         <div id="liveGamesStatus" class="live-games-status">Loading live games…</div>
@@ -87,6 +98,17 @@
       </div>
     </div>
     <div class="panel-body board-panel-body">
+      <div class="board-theme-control">
+        <label class="board-theme-label" for="liveBoardTheme">Board Theme</label>
+        <div class="board-theme-select-wrap">
+          <select class="board-theme-select" id="liveBoardTheme" data-board-theme data-board-theme-target="liveBoard">
+            <option value="classic">Classic Green</option>
+            <option value="wood">Wood</option>
+            <option value="glass">Glass</option>
+          </select>
+          <span class="board-theme-chevron" aria-hidden="true"></span>
+        </div>
+      </div>
       <div class="board-stage">
         <div class="board-frame">
           <div class="board-ranks" aria-hidden="true">

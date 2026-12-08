@@ -11,7 +11,11 @@ WORKDIR /app
 # Debian installs stockfish to /usr/games; symlink it onto PATH so
 # scans/services/engine.py finds it via shutil.which("stockfish").
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends stockfish \
+    && apt-get install -y \
+       stockfish \
+       libgl1 \
+       libglib2.0-0 \
+       libgomp1 \
     && ln -sf /usr/games/stockfish /usr/local/bin/stockfish \
     && rm -rf /var/lib/apt/lists/*
 
@@ -24,4 +28,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["sh", "-c", "daphne chess_lens.asgi:application --port ${PORT:-8000} --bind 0.0.0.0"]

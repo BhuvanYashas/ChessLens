@@ -9,3 +9,9 @@ daphne
 celery
 redis
 requests
+gunicorn
+whitenoise
+dj-database-url
+psycopg2-binary
+django-cors-headers
+python-dotenv

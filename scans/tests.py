@@ -28,6 +28,77 @@ class HomePgnImportUiTests(TestCase):
         self.assertContains(response, 'accept=".pgn"')
         self.assertContains(response, "Analyze PGN")
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'id="uploadPreviewFallback"')
+        self.assertContains(response, "onerror=")
+
+
+class HistoryImageFallbackUiTests(TestCase):
+    def test_history_cards_render_image_error_fallback(self):
+        Scan.objects.create(image="scans/game.pgn", status=Scan.Status.PROCESSED)
+
+        response = self.client.get(reverse("scan_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "onerror=")
+        self.assertContains(response, "history-thumb-fallback-icon")
+        self.assertContains(response, "Preview unavailable")
+
+
+class ScanDetailPgnPlaceholderTests(TestCase):
+    def test_current_pgn_import_renders_source_placeholder(self):
+        scan = Scan.objects.create(
+            image="",
+            move_history="1. e4 e5 2. Nf3 Nc6",
+            status=Scan.Status.PROCESSED,
+        )
+
+        response = self.client.get(reverse("detail", args=[scan.uuid]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["is_pgn_upload"])
+        self.assertContains(response, "source-pgn-placeholder")
+        self.assertContains(response, "Imported PGN File")
+        self.assertNotContains(response, "No image available.")
+
+    def test_legacy_pgn_filename_renders_source_placeholder(self):
+        scan = Scan.objects.create(image="scans/game.pgn", status=Scan.Status.PROCESSED)
+
+        response = self.client.get(reverse("detail", args=[scan.uuid]))
+
+        self.assertTrue(response.context["is_pgn_upload"])
+        self.assertContains(response, "Imported PGN File")
+
+    def test_image_scan_keeps_uploaded_photo(self):
+        scan = Scan.objects.create(image="scans/board.png", status=Scan.Status.PROCESSED)
+
+        response = self.client.get(reverse("detail", args=[scan.uuid]))
+
+        self.assertFalse(response.context["is_pgn_upload"])
+        self.assertContains(response, "source-thumb")
+        self.assertNotContains(response, "Imported PGN File")
+
+
+class ScanDetailDashboardUiTests(TestCase):
+    def test_detail_renders_wide_dashboard_and_toggle(self):
+        scan = Scan.objects.create(status=Scan.Status.PROCESSED)
+
+        response = self.client.get(reverse("detail", args=[scan.uuid]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "container-dashboard")
+        self.assertContains(response, "detail-dashboard")
+        self.assertContains(response, 'class="quick-rail"')
+        self.assertContains(response, "New scan")
+        self.assertContains(response, "Play Bot")
+        self.assertContains(response, "Watch Live")
+        self.assertContains(response, 'class="game-summary-card"')
+        self.assertContains(response, "data-game-summary")
+        self.assertContains(response, 'id="evaluationTab"')
+        self.assertContains(response, 'aria-controls="evaluationPanel"')
+        self.assertContains(response, 'id="moveHistoryTab"')
+        self.assertContains(response, 'aria-controls="moveHistoryPanel"')
+        self.assertContains(response, 'id="evaluationPanel"')
+        self.assertContains(response, 'id="moveHistoryPanel"')
 
 
 class ProcessScanInvalidImageTests(TestCase):

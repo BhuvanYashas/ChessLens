@@ -1,9 +1,23 @@
+import os
 import shutil
 from pathlib import Path
 
 
 def _find_stockfish() -> str | None:
-    """Locate a Stockfish executable on PATH or in common local installs."""
+    """Locate a Stockfish executable.
+
+    Honors `STOCKFISH_PATH` (explicit binary path or executable name),
+    then checks PATH, then common local installs.
+    """
+    custom = os.environ.get("STOCKFISH_PATH", "").strip()
+    if custom:
+        if Path(custom).exists():
+            return custom
+        found = shutil.which(custom)
+        if found:
+            return found
+        return None
+
     for name in ("stockfish", "stockfish.exe", "stockfish-windows-x86-64-universal.exe"):
         found = shutil.which(name)
         if found:

@@ -8,6 +8,7 @@
   };
   var FILES = 'abcdefgh';
   var ELO_OPTIONS = [800, 1200, 1600, 2000, 2500];
+  var FOCUS_MODE_STORAGE_KEY = 'chesslens:focus-mode';
 
   var boardEl = document.getElementById('playBoard');
   if (!boardEl || typeof window.Chess !== 'function') return;
@@ -31,6 +32,7 @@
   var hintNote = document.getElementById('playHintNote');
   var newGameBtn = document.getElementById('playNewGameBtn');
   var flipBtn = document.getElementById('playFlipBtn');
+  var focusBtn = document.getElementById('playFocusBtn');
   var difficultyEl = document.getElementById('playDifficulty');
   var moveCounterEl = document.getElementById('playMoveCounter');
   var resignBtn = document.getElementById('playResignBtn');
@@ -1261,9 +1263,64 @@
       }
       return;
     }
-    if (event.key !== 'Escape') return;
-    cancelHint();
-    clearSelection();
+    if (event.key === 'Escape') {
+      cancelHint();
+      clearSelection();
+      return;
+    }
+    if (
+      event.key &&
+      event.key.toLowerCase() === 'f' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.repeat &&
+      !isTypingTarget(event.target)
+    ) {
+      event.preventDefault();
+      toggleFocusMode();
+    }
+  }
+
+  function isTypingTarget(target) {
+    if (!target || !target.tagName) return false;
+    var tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function setFocusMode(active, persist) {
+    var wasActive = document.body.classList.contains('focus-mode-active');
+    document.body.classList.toggle('focus-mode-active', active);
+    if (active && !wasActive) window.scrollTo(0, 0);
+    if (focusBtn) {
+      focusBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      var label = focusBtn.querySelector('[data-focus-label]');
+      if (label) label.textContent = active ? 'Exit Focus' : 'Focus Mode';
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(FOCUS_MODE_STORAGE_KEY, active ? 'on' : 'off');
+      } catch (err) {
+        /* Storage can be disabled; the page still updates. */
+      }
+    }
+  }
+
+  function readFocusModePreference() {
+    try {
+      return localStorage.getItem(FOCUS_MODE_STORAGE_KEY) === 'on';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function toggleFocusMode() {
+    setFocusMode(!document.body.classList.contains('focus-mode-active'), true);
+  }
+
+  function initFocusMode() {
+    setFocusMode(readFocusModePreference(), false);
+    if (focusBtn) focusBtn.addEventListener('click', toggleFocusMode);
   }
 
   // -------------------------------------------------------------------------
@@ -1350,6 +1407,7 @@
   }
 
   function init() {
+    initFocusMode();
     bindEvents();
     resetGame();
   }

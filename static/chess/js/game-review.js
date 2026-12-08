@@ -27,6 +27,7 @@
 
   annotateMoveHistory(entries);
   renderSummary(entries);
+  renderGameSummary(entries);
   setupDotTooltip();
 
   if (typeof window.Chart === 'function') {
@@ -63,6 +64,7 @@
         raw: value,
         white: turn === 'w' ? value : -value,
         isMate: Math.abs(value) >= MATE_THRESHOLD,
+        turn: turn,
         label: typeof item.label === 'string' ? item.label : '',
         tone: labelTone(item.label),
         san: '',
@@ -198,6 +200,39 @@
     }
   }
 
+  function renderGameSummary(list) {
+    var card = document.querySelector('[data-game-summary]');
+    if (!card) return;
+
+    var scoresBySide = { w: [], b: [] };
+    var blunders = 0;
+    var classified = 0;
+
+    list.forEach(function (entry) {
+      if (entry.tone === 'blunder') blunders += 1;
+      if (!entry.tone) return;
+      classified += 1;
+
+      // `turn` is the side to move after the ply: White moves end on "b".
+      var mover = entry.turn === 'b' ? 'w' : (entry.turn === 'w' ? 'b' : '');
+      if (!mover) return;
+
+      var score = entry.tone === 'blunder' ? 35 : (entry.tone === 'inaccuracy' ? 72 : 100);
+      scoresBySide[mover].push(score);
+    });
+
+    function accuracy(side) {
+      var values = scoresBySide[side];
+      if (!values.length) return '—';
+      var total = values.reduce(function (sum, value) { return sum + value; }, 0);
+      return Math.round(total / values.length) + '%';
+    }
+
+    setText(card, '[data-game-summary-white]', classified ? accuracy('w') : '—');
+    setText(card, '[data-game-summary-black]', classified ? accuracy('b') : '—');
+    setText(card, '[data-game-summary-blunders]', String(blunders));
+  }
+
   // -------------------------------------------------------------------------
   // Chart.js graph
   // -------------------------------------------------------------------------
@@ -227,9 +262,9 @@
       return Math.max(-Y_LIMIT, Math.min(Y_LIMIT, entry.white));
     });
     var pointColors = list.map(function (entry) {
-      if (entry.tone === 'blunder') return '#e07a6a';
+      if (entry.tone === 'blunder') return '#ea7360';
       if (entry.tone === 'inaccuracy') return '#d7b46a';
-      return entry.white >= 0 ? '#9fd3a6' : '#87938d';
+      return entry.white >= 0 ? '#9fd3a6' : '#ea7360';
     });
     var pointRadii = list.map(function (entry) {
       return entry.tone === 'inaccuracy' || entry.tone === 'blunder' ? 3.5 : 0;
@@ -258,7 +293,7 @@
           pointHoverRadius: 6,
           pointHitRadius: 14,
           pointBackgroundColor: pointColors,
-          pointBorderColor: '#0a100e',
+          pointBorderColor: '#0b0b0d',
           pointBorderWidth: 1.5
         }]
       },
@@ -306,7 +341,7 @@
             title: {
               display: true,
               text: 'Move',
-              color: '#667a70',
+              color: '#8b9a93',
               font: {
                 family: 'Inter, system-ui, sans-serif',
                 size: 10,
@@ -345,7 +380,7 @@
             title: {
               display: true,
               text: 'Centipawns',
-              color: '#667a70',
+              color: '#8b9a93',
               font: {
                 family: 'Inter, system-ui, sans-serif',
                 size: 10,
@@ -358,8 +393,8 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: 'rgba(13, 20, 17, 0.97)',
-            borderColor: '#3b5149',
+            backgroundColor: 'rgba(24, 24, 27, 0.97)',
+            borderColor: '#3f3f46',
             borderWidth: 1,
             titleColor: '#8b9a93',
             bodyColor: '#f3f0e8',
@@ -410,13 +445,13 @@
     if (kind === 'line') {
       gradient.addColorStop(0, '#b3e6bb');
       gradient.addColorStop(ratio, '#9fd3a6');
-      gradient.addColorStop(ratio, '#95a19b');
-      gradient.addColorStop(1, '#7c8983');
+      gradient.addColorStop(ratio, '#ea7360');
+      gradient.addColorStop(1, '#c95b4a');
     } else {
       gradient.addColorStop(0, 'rgba(159, 211, 166, 0.45)');
       gradient.addColorStop(ratio, 'rgba(159, 211, 166, 0.12)');
-      gradient.addColorStop(ratio, 'rgba(110, 124, 117, 0.16)');
-      gradient.addColorStop(1, 'rgba(110, 124, 117, 0.44)');
+      gradient.addColorStop(ratio, 'rgba(234, 115, 96, 0.16)');
+      gradient.addColorStop(1, 'rgba(234, 115, 96, 0.44)');
     }
 
     return gradient;

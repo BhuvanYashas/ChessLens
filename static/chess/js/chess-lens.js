@@ -117,6 +117,7 @@
   var input = zone ? zone.querySelector('input[type="file"]') : null;
   var fileName = document.getElementById('fileName');
   var preview = document.getElementById('uploadPreview');
+  var previewFallback = document.getElementById('uploadPreviewFallback');
   var uploadIcon = document.getElementById('uploadIcon');
   var uploadTitle = document.getElementById('uploadTitle');
   var uploadSubtitle = document.getElementById('uploadSubtitle');
@@ -126,6 +127,7 @@
       preview.removeAttribute('src');
       preview.hidden = true;
     }
+    if (previewFallback) previewFallback.hidden = true;
     if (zone) zone.classList.remove('has-preview');
     if (uploadIcon) uploadIcon.style.display = '';
     if (uploadTitle) uploadTitle.textContent = 'Drop a board image here';
@@ -141,6 +143,7 @@
     if (fileName) fileName.textContent = file.name;
     if (uploadTitle) uploadTitle.textContent = 'Image selected';
     if (uploadSubtitle) uploadSubtitle.textContent = 'Click or drop another image to replace it.';
+    if (previewFallback) previewFallback.hidden = true;
 
     if (!file.type || file.type.indexOf('image/') !== 0) {
       if (preview) { preview.hidden = true; preview.removeAttribute('src'); }
@@ -154,6 +157,7 @@
       if (!preview) return;
       preview.src = e.target.result;
       preview.hidden = false;
+      if (previewFallback) previewFallback.hidden = true;
       if (zone) zone.classList.add('has-preview');
       if (uploadIcon) uploadIcon.style.display = 'none';
     };
@@ -238,3 +242,57 @@
       if (event.key === 'Escape') closeProfileMenu();
     });
   }
+
+  /* Board themes — shared by Play and Live Spectator. */
+  (function () {
+    var STORAGE_KEY = 'chesslens:board-theme';
+    var THEMES = ['classic', 'wood', 'glass'];
+    var selects = document.querySelectorAll('[data-board-theme]');
+    if (!selects.length) return;
+
+    function normalizeTheme(theme) {
+      return THEMES.indexOf(theme) === -1 ? 'classic' : theme;
+    }
+
+    function applyTheme(theme, persist) {
+      theme = normalizeTheme(theme);
+
+      Array.prototype.forEach.call(selects, function (select) {
+        var targetId = select.getAttribute('data-board-theme-target');
+        var board = targetId ? document.getElementById(targetId) : null;
+
+        if (board) {
+          THEMES.forEach(function (name) {
+            board.classList.toggle('board-theme-' + name, name === theme);
+          });
+        }
+        if (select.value !== theme) select.value = theme;
+      });
+
+      if (persist) {
+        try {
+          localStorage.setItem(STORAGE_KEY, theme);
+        } catch (err) {
+          /* Storage can be disabled; the current page still updates. */
+        }
+      }
+    }
+
+    var saved = 'classic';
+    try {
+      saved = normalizeTheme(localStorage.getItem(STORAGE_KEY));
+    } catch (err) {
+      saved = 'classic';
+    }
+    applyTheme(saved, false);
+
+    Array.prototype.forEach.call(selects, function (select) {
+      select.addEventListener('change', function () {
+        applyTheme(select.value, true);
+      });
+    });
+
+    window.addEventListener('storage', function (event) {
+      if (event.key === STORAGE_KEY) applyTheme(event.newValue || 'classic', false);
+    });
+  })();

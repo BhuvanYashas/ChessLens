@@ -80,11 +80,18 @@ LICHESS_EXPLORER_TIMEOUT = 10
 _EMPTY_OPENING = {"opening_name": "", "eco_code": ""}
 
 
-def fetch_opening_info(fen):
+def fetch_opening_info(fen, moves=None):
     """Query the Lichess masters opening explorer for ``fen``.
 
     GET ``https://explorer.lichess.ovh/masters?fen={fen}`` and extract
     ``opening.name`` / ``opening.eco`` from the JSON response.
+
+    ``moves`` (optional): an ordered list of UCI moves (or a ready-made
+    comma-separated string) played from ``fen``. When provided, they are
+    sent as Lichess's ``play=`` query parameter. The explorer returns
+    ``opening=null`` for a *final*/out-of-book FEN, but correctly names
+    the opening when given the **initial FEN + move list**. Querying the
+    FEN alone is still supported (and used by image scans).
 
     Returns ``{"opening_name": ..., "eco_code": ...}`` (empty strings when
     no opening is known, the request fails, or the FEN can't be queried).
@@ -95,8 +102,16 @@ def fetch_opening_info(fen):
 
     try:
         # A FEN contains `/` and spaces, so it must be URL-encoded.
+        url = f"{LICHESS_EXPLORER_MASTERS_URL}?fen={quote(fen, safe='')}"
+        if moves:
+            if isinstance(moves, str):
+                play = moves.strip().strip(",")
+            else:
+                play = ",".join(str(m).strip() for m in moves if str(m).strip())
+            if play:
+                url += f"&play={quote(play, safe=',')}"
         response = requests.get(
-            f"{LICHESS_EXPLORER_MASTERS_URL}?fen={quote(fen, safe='')}",
+            url,
             headers={"Accept": "application/json"},
             timeout=LICHESS_EXPLORER_TIMEOUT,
         )
@@ -285,6 +300,29 @@ def _review_move_history(move_history, depth=REVIEW_DEPTH):
     return eval_history
 
 
+def _opening_info_from_move_history(move_history):
+    """Identify the opening from rendered move history.
+
+    Rebuilds the game, then queries Lichess's opening explorer with the
+    **initial FEN + ordered UCI move list** (``play=``), which identifies
+    the opening accurately instead of asking about a final/out-of-book
+    FEN. Returns ``{"opening_name","eco_code"}`` (empty on failure).
+    """
+    if not move_history or not move_history.strip():
+        return dict(_EMPTY_OPENING)
+    try:
+        game = chess.pgn.read_game(io.StringIO(move_history.strip()))
+    except Exception:
+        logger.exception("Could not rebuild game for opening detection")
+        return dict(_EMPTY_OPENING)
+    if game is None:
+        return dict(_EMPTY_OPENING)
+
+    initial_fen = game.board().fen()
+    play = [move.uci() for move in game.mainline_moves()]
+    return fetch_opening_info(initial_fen, moves=play)
+
+
 @shared_task
 def process_pgn_review_task(scan_id):
     """Full game review: per-move eval history + move classification.
@@ -294,8 +332,17 @@ def process_pgn_review_task(scan_id):
     """
     scan = Scan.objects.get(pk=scan_id)
     try:
-        eval_history = _review_move_history(scan.move_history or "")
+        move_history = scan.move_history or ""
+        eval_history = _review_move_history(move_history)
         scan.eval_history = _json_safe(eval_history)
+
+        # Opening detection from the game's actual move list (not final FEN);
+        # PGN `[ECO]` / `[Opening]` headers already on the scan are kept as
+        # a fallback when Lichess has no match.
+        opening_info = _opening_info_from_move_history(move_history)
+        scan.opening_name = opening_info.get("opening_name") or scan.opening_name or ""
+        scan.eco_code = opening_info.get("eco_code") or scan.eco_code or ""
+
         scan.status = Scan.Status.PROCESSED
         scan.error_message = ""
     except Exception as exc:

@@ -10,34 +10,142 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Local `.env` (git-ignored); real environment variables take precedence.
+load_dotenv(BASE_DIR / '.env', override=False)
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
+# ---------------------------------------------------------------------------
+# Environment helpers
+# ---------------------------------------------------------------------------
+
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_list(name, default=""):
+    """Comma-separated env list -> trimmed list of strings."""
+    raw = os.environ.get(name, default)
+    return [item.strip() for item in raw.split(',') if item.strip()]
+
+
+def _env_str(name, default=""):
+    return os.environ.get(name, default) or ""
+
+
+# ---------------------------------------------------------------------------
+# Core
+# ---------------------------------------------------------------------------
+
+_ENVIRONMENT = (os.environ.get('DJANGO_ENV') or os.environ.get('ENVIRONMENT') or 'development').strip().lower()
+_IS_PRODUCTION = _ENVIRONMENT in ('production', 'prod')
+
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-p24z0)=(pgnzy^%10!3oip#koo%@93!0g9zqm@-ap5a%o$s2@5'
+# In production, SECRET_KEY must come from the environment; the insecure
+# fallback is only for local development.
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-p24z0)=(pgnzy^%10!3oip#koo%@93!0g9zqm@-ap5a%o$s2@5',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# DEBUG defaults False in production (DJANGO_ENV=production), True locally.
+DEBUG = _env_bool('DEBUG', default=not _IS_PRODUCTION)
 
-ALLOWED_HOSTS = []
+# Hosts; comma-separated. '*' allows all (local dev default); production
+# e.g. ALLOWED_HOSTS=".railway.app,myapp.railway.app".
+ALLOWED_HOSTS = _env_list('ALLOWED_HOSTS', '*') or ['*']
 
+# CSRF trusted origins; Railway-hosted subdomains are allowed + env + FRONTEND_URL.
+FRONTEND_URL = _env_str('FRONTEND_URL').rstrip('/')
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    ['https://*.railway.app']
+    + _env_list('CSRF_TRUSTED_ORIGINS')
+    + ([FRONTEND_URL] if FRONTEND_URL else [])
+))
+
+# CORS allowed origins (requires django-cors-headers).
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(
+    _env_list('CORS_ALLOWED_ORIGINS')
+    + ([FRONTEND_URL] if FRONTEND_URL else [])
+))
+
+# Optional: external API worker connection. Nothing in the repo calls it;
+# provided so deployments can inject it. Leave blank if unused.
+TINSEL_ALPHA_API_WORKER_URL = _env_str('TINSEL_ALPHA_API_WORKER_URL').rstrip('/')
+TINSEL_ALPHA_API_WORKER_TOKEN = _env_str('TINSEL_ALPHA_API_WORKER_TOKEN')
+
+# Optional Stockfish binary location; `scans.services.engine` checks PATH first.
+STOCKFISH_PATH = _env_str('STOCKFISH_PATH')
+
+# Lichess OAuth app credentials (not currently used by repo; read safely).
+# NOTE: repo's Lichess *opening explorer* uses optional `LICHESS_EXPLORER_TOKEN`,
+# read in `play/views.py`, separate from these login-app credentials.
+LICHESS_CLIENT_ID = _env_str('LICHESS_CLIENT_ID')
+LICHESS_CLIENT_SECRET = _env_str('LICHESS_CLIENT_SECRET')
+LICHESS_REDIRECT_URI = _env_str('LICHESS_REDIRECT_URI')
+
+# S3-compatible object storage (optional; no `django-storages`/`boto3` wired).
+# Provided so deployments can inject credentials; local disk remains default.
+AWS_ACCESS_KEY_ID = _env_str('AWS_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY = _env_str('AWS_SECRET_ACCESS_KEY')
+AWS_STORAGE_BUCKET_NAME = _env_str('AWS_STORAGE_BUCKET_NAME')
+
+# Static/media roots (optional overrides).
+STATIC_ROOT_OVERRIDE = _env_str('STATIC_ROOT')   # applied to STATIC_ROOT below
+MEDIA_ROOT_OVERRIDE = _env_str('MEDIA_ROOT')     # applied to MEDIA_ROOT below
+
+# ---------------------------------------------------------------------------
+# Fail-fast production validation
+# ---------------------------------------------------------------------------
+
+_REQUIRED_PRODUCTION_ENV = (
+    'SECRET_KEY',
+    'DATABASE_URL',
+    'ALLOWED_HOSTS',
+    'REDIS_URL',
+    'CSRF_TRUSTED_ORIGINS',
+)
+
+if _IS_PRODUCTION:
+    _missing = [name for name in _REQUIRED_PRODUCTION_ENV if not os.environ.get(name)]
+    if 'REDIS_URL' in _missing and os.environ.get('CELERY_BROKER_URL'):
+        _missing.remove('REDIS_URL')
+    if _missing:
+        raise ImproperlyConfigured(
+            "Missing required production environment variable(s): "
+            + ", ".join(_missing)
+            + ". Set them (e.g. SECRET_KEY, DATABASE_URL, ALLOWED_HOSTS, "
+            "REDIS_URL or CELERY_BROKER_URL, CSRF_TRUSTED_ORIGINS)."
+        )
 
 # Application definition
 
 INSTALLED_APPS = [
     'daphne',
+    'corsheaders',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'channels',
     'scans',
     'live',
@@ -46,7 +154,11 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # CORS middleware must be first (before any other response-adding middleware).
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    # Serve static files in production (and anywhere) without a web server.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -78,8 +190,20 @@ WSGI_APPLICATION = 'chess_lens.wsgi.application'
 ASGI_APPLICATION = 'chess_lens.asgi.application'
 
 # Celery
-CELERY_BROKER_URL = 'redis://redis:6379/0'
-CELERY_RESULT_BACKEND = 'redis://redis:6379/0'
+# Broker/result backend: prefer REDIS_URL (e.g. Railway ${{Redis.REDIS_URL}}),
+# then CELERY_BROKER_URL, else local Redis. CELERY_RESULT_BACKEND may
+# override independently; it defaults to the same Redis URL.
+CELERY_BROKER_URL = (
+    os.environ.get('REDIS_URL')
+    or os.environ.get('CELERY_BROKER_URL')
+    or 'redis://redis:6379/0'
+)
+CELERY_RESULT_BACKEND = (
+    os.environ.get('CELERY_RESULT_BACKEND')
+    or os.environ.get('REDIS_URL')
+    or os.environ.get('CELERY_BROKER_URL')
+    or CELERY_BROKER_URL
+)
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
@@ -94,12 +218,13 @@ CHANNEL_LAYERS = {
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
+# Reads DATABASE_URL when set (e.g. Railway PostgreSQL); SQLite fallback
+# for local development.
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(
+        default=os.environ.get('DATABASE_URL') or ('sqlite:///' + str(BASE_DIR / 'db.sqlite3')),
+        conn_max_age=600,
+    )
 }
 
 
@@ -139,9 +264,14 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # `collectstatic` output; served by WhiteNoise
+if STATIC_ROOT_OVERRIDE:
+    STATIC_ROOT = Path(STATIC_ROOT_OVERRIDE)
 
-MEDIA_URL = '/media/'
+MEDIA_URL = os.environ.get('MEDIA_URL', '/media/')
 MEDIA_ROOT = BASE_DIR / 'media'
+if MEDIA_ROOT_OVERRIDE:
+    MEDIA_ROOT = Path(MEDIA_ROOT_OVERRIDE)
 
 
 # Email

@@ -5,6 +5,7 @@
     K: 'wK', Q: 'wQ', R: 'wR', B: 'wB', N: 'wN', P: 'wP',
     k: 'bK', q: 'bQ', r: 'bR', b: 'bB', n: 'bN', p: 'bP'
   };
+  var FOCUS_MODE_STORAGE_KEY = 'chesslens:focus-mode';
 
   var boardEl = document.getElementById('liveBoard');
   var inputEl = document.getElementById('gameIdInput');
@@ -20,6 +21,7 @@
   var liveGamesGrid = document.getElementById('liveGamesGrid');
   var liveGamesStatus = document.getElementById('liveGamesStatus');
   var refreshLiveGamesBtn = document.getElementById('refreshLiveGamesBtn');
+  var focusBtn = document.getElementById('liveFocusBtn');
 
   if (!boardEl || !inputEl || !watchBtn) return;
 
@@ -403,6 +405,59 @@
     inputEl.value = gameId;
     connect(gameId);
   }
+
+  function isTypingTarget(target) {
+    if (!target || !target.tagName) return false;
+    var tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function setFocusMode(active, persist) {
+    var wasActive = document.body.classList.contains('focus-mode-active');
+    document.body.classList.toggle('focus-mode-active', active);
+    if (active && !wasActive) window.scrollTo(0, 0);
+    if (focusBtn) {
+      focusBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      var label = focusBtn.querySelector('[data-focus-label]');
+      if (label) label.textContent = active ? 'Exit Focus' : 'Focus Mode';
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(FOCUS_MODE_STORAGE_KEY, active ? 'on' : 'off');
+      } catch (err) {
+        /* Storage can be disabled; the page still updates. */
+      }
+    }
+  }
+
+  function readFocusModePreference() {
+    try {
+      return localStorage.getItem(FOCUS_MODE_STORAGE_KEY) === 'on';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function toggleFocusMode() {
+    setFocusMode(!document.body.classList.contains('focus-mode-active'), true);
+  }
+
+  if (focusBtn) focusBtn.addEventListener('click', toggleFocusMode);
+  document.addEventListener('keydown', function (event) {
+    if (
+      event.key &&
+      event.key.toLowerCase() === 'f' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.repeat &&
+      !isTypingTarget(event.target)
+    ) {
+      event.preventDefault();
+      toggleFocusMode();
+    }
+  });
+  setFocusMode(readFocusModePreference(), false);
 
   watchBtn.addEventListener('click', handleWatch);
   inputEl.addEventListener('keydown', function (event) {

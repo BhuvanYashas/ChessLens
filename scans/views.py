@@ -76,8 +76,16 @@ def _render_named(request, template_names, context, status=200):
 def _scan_detail_context(scan):
     """Build the shared context for a scan's detail page."""
     grid = _fen_to_grid(scan.fen)
+    image_name = (scan.image.name or "").lower() if scan.image else ""
+    # PGN imports have no board photo. Older imports stored the .pgn filename
+    # in `image`, while current imports leave it empty and populate the move
+    # record immediately, so use both signals.
+    is_pgn_upload = image_name.endswith(".pgn") or (
+        not image_name and bool(scan.move_history or scan.eval_history)
+    )
     return {
         "scan": scan,
+        "is_pgn_upload": is_pgn_upload,
         # 8x8 grid array for the frontend (aliases for convenience).
         "board": grid,
         "grid": grid,
@@ -376,6 +384,10 @@ def import_pgn(request):
         side_to_move=side_to_move,
         status=Scan.Status.PENDING,
         move_history=_game_move_history(game),
+        # PGN headers `[ECO]` / `[Opening]`, if present; Lichess detection
+        # in `process_pgn_review_task` refines/falls back to these.
+        eco_code=(game.headers.get("ECO") or "").strip(),
+        opening_name=(game.headers.get("Opening") or "").strip(),
     )
     scan.save()
 

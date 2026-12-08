@@ -1,7 +1,34 @@
 {% extends "scans/base.html" %}
 {% load static %}
 {% block title %}Scan #{{ scan.pk }} — ChessLens{% endblock %}
+{% block body_class %}page-dashboard{% endblock %}
+{% block main_class %} container-dashboard{% endblock %}
 {% block content %}
+<div class="detail-dashboard">
+<aside class="quick-rail" aria-label="Quick actions">
+  <a class="quick-rail-link" href="{% url 'home' %}" aria-label="New scan" title="New scan">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4.5 7.5h3l1.4-2h6.2l1.4 2h3A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V9a1.5 1.5 0 0 1 1.5-1.5Z"/>
+      <circle cx="12" cy="13" r="3.4"/>
+    </svg>
+    <span class="quick-rail-tip" aria-hidden="true">New scan</span>
+  </a>
+  <a class="quick-rail-link" href="{% url 'play' %}" aria-label="Play Bot" title="Play Bot">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="5" y="7.5" width="14" height="11" rx="3"/>
+      <path d="M12 3.5v4M8.5 12h.01M15.5 12h.01M9.5 15.5h5M2.5 12H5M19 12h2.5"/>
+    </svg>
+    <span class="quick-rail-tip" aria-hidden="true">Play Bot</span>
+  </a>
+  <a class="quick-rail-link" href="{% url 'live_spectator' %}" aria-label="Watch Live" title="Watch Live">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="6" width="18" height="12" rx="2.5"/>
+      <path d="m8 21 4-3 4 3M8.5 10.5h7"/>
+    </svg>
+    <span class="quick-rail-tip" aria-hidden="true">Watch Live</span>
+  </a>
+</aside>
+<div class="detail-dashboard-main">
 <div class="detail-header">
   <div>
     <div class="eyebrow">Scan result</div>
@@ -18,10 +45,20 @@
   <section class="panel card source-panel">
     <div class="panel-header">
       <h2>Source image</h2>
-      <p>The uploaded board photo.</p>
+      <p>{% if is_pgn_upload %}The imported game file.{% else %}The uploaded board photo.{% endif %}</p>
     </div>
     <div class="panel-body source-panel-body">
-      {% if scan.image %}
+      {% if is_pgn_upload %}
+        <div class="source-thumb-wrap source-pgn-placeholder" role="img" aria-label="Imported PGN file">
+          <svg class="source-pgn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 22H5v-2h14v2M13 2c-1.25 0-2.42.62-3.11 1.67A3.745 3.745 0 0 0 9 6.5c0 .92.34 1.78.91 2.45L7 12h2l1.2-1.6c.35.18.72.31 1.1.4L10 18h2.5l1.1-6.2c.36-.1.7-.24 1.03-.42L16 14h2l-2.45-3.27A3.73 3.73 0 0 0 17 8.5C17 6.57 15.43 5 13.5 5c-.23 0-.46.02-.68.07A1.74 1.74 0 0 0 13 4.5c0-.28-.07-.54-.18-.78C13.54 3.26 14 2.67 14 2h-1Z"/>
+          </svg>
+          <div class="source-pgn-copy">
+            <strong>Imported PGN File</strong>
+            <span>Moves and engine review were imported from this game.</span>
+          </div>
+        </div>
+      {% elif scan.image %}
         <div class="source-thumb-wrap">
           <img class="scan-image source-thumb" src="{{ scan.image.url }}" alt="Uploaded board scan">
         </div>
@@ -94,6 +131,8 @@
   </section>
 </div>
 
+<div class="detail-lower-grid">
+<div class="detail-primary-column">
 <section class="panel card board-panel">
   <div class="panel-header board-panel-header">
     <div>
@@ -143,7 +182,71 @@
     </noscript>
   </div>
 </section>
+</div>
 
+<div class="detail-secondary-column">
+
+<section class="game-summary-card" data-game-summary aria-labelledby="gameSummaryTitle">
+  <span class="game-summary-watermark" aria-hidden="true">♞</span>
+  <div class="game-summary-top">
+    <div>
+      <div class="eyebrow">Game summary</div>
+      <h2 id="gameSummaryTitle">{% if scan.opening_name %}{{ scan.opening_name }}{% else %}Unknown Opening{% endif %}</h2>
+    </div>
+    {% if scan.eco_code %}<span class="badge-eco" title="Encyclopaedia of Chess Openings code">{{ scan.eco_code }}</span>{% endif %}
+  </div>
+  <div class="game-summary-stats">
+    <div class="game-summary-stat">
+      <span class="game-summary-side"><span class="summary-dot is-white" aria-hidden="true"></span>White</span>
+      <strong class="game-summary-value" data-game-summary-white>—</strong>
+      <span class="game-summary-caption">Accuracy</span>
+    </div>
+    <div class="game-summary-stat">
+      <span class="game-summary-side"><span class="summary-dot is-black" aria-hidden="true"></span>Black</span>
+      <strong class="game-summary-value" data-game-summary-black>—</strong>
+      <span class="game-summary-caption">Accuracy</span>
+    </div>
+    <div class="game-summary-stat is-blunder">
+      <span class="game-summary-side">Blunders</span>
+      <strong class="game-summary-value" data-game-summary-blunders>—</strong>
+      <span class="game-summary-caption">Total</span>
+    </div>
+  </div>
+  <p class="game-summary-note">{% if scan.eval_history %}Accuracy estimated from engine move classifications.{% else %}Import a PGN to unlock accuracy and blunder analytics.{% endif %}</p>
+</section>
+
+<div class="detail-tabs" role="tablist" aria-label="Game review views">
+  <button
+    type="button"
+    class="detail-tab"
+    id="evaluationTab"
+    role="tab"
+    aria-selected="{% if scan.eval_history %}true{% else %}false{% endif %}"
+    aria-controls="evaluationPanel"
+    tabindex="{% if scan.eval_history %}0{% else %}-1{% endif %}"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m3 17 5-6 4 3 5-8 4 4"/>
+    </svg>
+    Evaluation Graph
+  </button>
+  <button
+    type="button"
+    class="detail-tab"
+    id="moveHistoryTab"
+    role="tab"
+    aria-selected="{% if scan.eval_history %}false{% else %}true{% endif %}"
+    aria-controls="moveHistoryPanel"
+    tabindex="{% if scan.eval_history %}-1{% else %}0{% endif %}"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+    </svg>
+    Move History
+  </button>
+</div>
+
+<div class="detail-tab-panel" id="evaluationPanel" role="tabpanel" aria-labelledby="evaluationTab"{% if not scan.eval_history %} hidden{% endif %}>
 {% if scan.eval_history %}
 <section class="panel card eval-panel" aria-labelledby="evalGraphTitle" data-eval-panel>
   <div class="panel-header eval-panel-header">
@@ -194,7 +297,9 @@
   <p>Game Review is only available for PGN uploads.</p>
 </div>
 {% endif %}
+</div>
 
+<div class="detail-tab-panel" id="moveHistoryPanel" role="tabpanel" aria-labelledby="moveHistoryTab"{% if scan.eval_history %} hidden{% endif %}>
 <section class="panel card move-history-panel">
   <div class="panel-header move-history-header">
     <div>
@@ -239,6 +344,11 @@
     {% endif %}
   </div>
 </section>
+</div>
+</div>
+</div>
+</div>
+</div>
 {% endblock %}
 {% block scripts %}
 {% if scan.eval_history %}
@@ -258,4 +368,57 @@
     });
   }
 </script>
+<script>
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.detail-tab'));
+    if (!tabs.length) return;
+
+    var panels = tabs.map(function (tab) {
+      return document.getElementById(tab.getAttribute('aria-controls'));
+    });
+
+    function activate(tab, focusTab) {
+      tabs.forEach(function (item, index) {
+        var selected = item === tab;
+        item.setAttribute('aria-selected', selected ? 'true' : 'false');
+        item.setAttribute('tabindex', selected ? '0' : '-1');
+        if (panels[index]) panels[index].hidden = !selected;
+      });
+
+      if (focusTab) tab.focus();
+
+      var canvas = document.querySelector('#evaluationPanel canvas');
+      if (canvas && window.Chart && typeof window.Chart.getChart === 'function') {
+        var chart = window.Chart.getChart(canvas);
+        if (chart) {
+          window.requestAnimationFrame(function () { chart.resize(); });
+        }
+      }
+    }
+
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () { activate(tab, false); });
+      tab.addEventListener('keydown', function (event) {
+        var nextIndex = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          nextIndex = (index + 1) % tabs.length;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          nextIndex = (index - 1 + tabs.length) % tabs.length;
+        } else if (event.key === 'Home') {
+          nextIndex = 0;
+        } else if (event.key === 'End') {
+          nextIndex = tabs.length - 1;
+        }
+        if (nextIndex === null) return;
+        event.preventDefault();
+        activate(tabs[nextIndex], true);
+      });
+    });
+  })();
+</script>
+{% if scan.status == "pending" %}
+<script>
+  setTimeout(function () { location.reload(); }, 3000);
+</script>
+{% endif %}
 {% endblock %}

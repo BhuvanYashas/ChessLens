@@ -1,4 +1,5 @@
 {% extends "scans/base.html" %}
+{% load humanize %}
 {% block title %}My Profile — ChessLens{% endblock %}
 {% block content %}
 <div class="detail-header">
@@ -65,6 +66,7 @@
     </div>
   </section>
 
+  <div class="profile-side-column">
   <section class="panel card profile-panel">
     <div class="panel-header">
       <h2>Lichess account</h2>
@@ -104,5 +106,76 @@
       {% endif %}
     </div>
   </section>
+
+  <section class="panel card profile-performance" aria-labelledby="lichessPerformanceTitle">
+    <span class="profile-performance-watermark" aria-hidden="true">♞</span>
+    <div class="panel-header profile-performance-header">
+      <div>
+        <div class="eyebrow">Lichess stats</div>
+        <h2 id="lichessPerformanceTitle">Lichess Performance</h2>
+        <p>
+          {% if profile and profile.lichess_username %}
+            Overall record for {{ profile.lichess_username }} across all Lichess games.
+          {% else %}
+            Link a Lichess account to unlock your game results.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+    <div class="panel-body">
+      {% if profile and profile.lichess_username %}
+      <div class="performance-stats">
+        <div class="performance-stat">
+          <span class="performance-label">Total Games (Games Played)</span>
+          <strong class="performance-value">{{ profile.lichess_total_games|default:profile.lichess_games_played|intcomma }}</strong>
+        </div>
+        <div class="performance-stat">
+          <span class="performance-label">Wins</span>
+          <strong class="performance-value">{{ profile.lichess_wins|intcomma }}</strong>
+        </div>
+        <div class="performance-stat">
+          <span class="performance-label">Losses</span>
+          <strong class="performance-value">{{ profile.lichess_losses|intcomma }}</strong>
+        </div>
+        <div class="performance-stat">
+          <span class="performance-label">Draws</span>
+          <strong class="performance-value">{{ profile.lichess_draws|intcomma }}</strong>
+        </div>
+      </div>
+
+      <div class="performance-winrate">
+        <div class="performance-winrate-head">
+          <span class="performance-winrate-label">Win rate</span>
+          <strong class="performance-winrate-value">{{ profile.lichess_win_rate }}%</strong>
+        </div>
+        <div
+          class="performance-bar"
+          role="progressbar"
+          aria-label="Lichess win rate"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="{{ profile.lichess_win_rate }}"
+        >
+          <span class="performance-bar-fill" style="width: {{ profile.lichess_win_rate }}%;"></span>
+        </div>
+        <p class="performance-winrate-foot">
+          {% if profile.lichess_total_games or profile.lichess_games_played %}
+            {{ profile.lichess_wins|intcomma }} wins across {{ profile.lichess_total_games|default:profile.lichess_games_played|intcomma }} games.
+          {% else %}
+            No games recorded yet.
+          {% endif %}
+        </p>
+      </div>
+      {% else %}
+      <div class="performance-empty">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <path d="M19 22H5v-2h14v2M13 2c-1.25 0-2.42.62-3.11 1.67A3.745 3.745 0 0 0 9 6.5c0 .92.34 1.78.91 2.45L7 12h2l1.2-1.6c.35.18.72.31 1.1.4L10 18h2.5l1.1-6.2c.36-.1.7-.24 1.03-.42L16 14h2l-2.45-3.27A3.73 3.73 0 0 0 17 8.5C17 6.57 15.43 5 13.5 5c-.23 0-.46.02-.68.07A1.74 1.74 0 0 0 13 4.5c0-.28-.07-.54-.18-.78C13.54 3.26 14 2.67 14 2h-1Z"/>
+        </svg>
+        <p>Link your Lichess account above to see games played, wins, losses, draws, and win rate.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  </div>
 </div>
 {% endblock %}

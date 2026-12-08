@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'chess/css/chess-lens.css' %}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <div class="page-bg"></div>
   <header class="site-header">
     <a class="brand" href="{% url 'home' %}">
@@ -65,7 +65,7 @@
       </div>
     </nav>
   </header>
-  <main class="container">
+  <main class="container{% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
   <footer class="footer">ChessLens — scan a board, get the position, understand the move.</footer>

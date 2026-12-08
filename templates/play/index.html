@@ -11,7 +11,7 @@
 </div>
 
 <div class="detail-top-grid play-grid">
-  <aside class="panel card play-sidebar" data-no-tilt>
+  <aside class="panel card play-sidebar game-controls" data-no-tilt>
     <div class="panel-header">
       <div class="eyebrow">Game controls</div>
       <h2>Your game</h2>
@@ -94,6 +94,17 @@
         </div>
       </div>
       <div class="panel-body board-panel-body">
+        <div class="board-theme-control">
+          <label class="board-theme-label" for="playBoardTheme">Board Theme</label>
+          <div class="board-theme-select-wrap">
+            <select class="board-theme-select" id="playBoardTheme" data-board-theme data-board-theme-target="playBoard">
+              <option value="classic">Classic Green</option>
+              <option value="wood">Wood</option>
+              <option value="glass">Glass</option>
+            </select>
+            <span class="board-theme-chevron" aria-hidden="true"></span>
+          </div>
+        </div>
         <div class="board-stage">
           <div class="board-frame">
             <div class="board-ranks" id="playRanks" aria-hidden="true"></div>
@@ -112,6 +123,15 @@
           </button>
           <button class="btn btn-secondary play-toolbar-btn" id="playNewGameBtn" type="button">New Game / Reset</button>
           <button class="btn btn-secondary play-toolbar-btn" id="playFlipBtn" type="button">Flip Board</button>
+          <button class="btn btn-secondary play-toolbar-btn play-focus-btn" id="playFocusBtn" type="button" aria-pressed="false" aria-keyshortcuts="F" title="Toggle focus mode (F)">
+            <svg class="play-toolbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+              <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+              <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+              <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+            </svg>
+            <span data-focus-label>Focus Mode</span>
+          </button>
         </div>
         <p class="play-hint-note" id="playHintNote" aria-live="polite"></p>
         <p class="board-hint">Click a piece to see its legal moves · drag to move · an orange glow marks a hint.</p>
