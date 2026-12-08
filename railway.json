@@ -4,5 +4,8 @@
     "builder": "DOCKERFILE",
     "dockerfilePath": "Dockerfile",
     "buildCommand": "bash build.sh"
+  },
+  "deploy": {
+    "preDeployCommand": "python manage.py migrate"
   }
 }
