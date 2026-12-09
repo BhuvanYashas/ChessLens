@@ -169,6 +169,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Serve static files in production (and anywhere) without a web server.
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # Production security headers: CSP + HSTS (+ safe hardening).
+    'chess_lens.middleware.SecurityHeadersMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

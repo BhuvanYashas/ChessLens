@@ -1,5 +1,7 @@
+import copy
 import io
 import json
+import logging
 
 import chess
 import chess.pgn
@@ -11,8 +13,11 @@ from django.views.decorators.http import require_POST
 
 from .forms import ScanForm
 from .models import Scan
+from .scan_result import ScanResult
 from .services.engine import analyze_fen
 from .tasks import process_pgn_review_task, process_scan_task
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +46,105 @@ def _apply_side_to_move(fen: str, side_to_move: str) -> str:
 def _side_to_move_from_request(request) -> str:
     side = (request.POST.get("side_to_move") or "").strip().lower()
     return side if side in ("w", "b") else "w"
+
+
+def _scan_result_from_model(scan) -> ScanResult:
+    """Convert persisted Scan state into the unified pipeline result."""
+    if scan.status == Scan.Status.PROCESSED:
+        return ScanResult(
+            status="success",
+            fen=scan.fen or None,
+            analysis=scan.analysis if isinstance(scan.analysis, dict) else None,
+            error_message=None,
+            stage="database",
+        )
+    if scan.status == Scan.Status.FAILED:
+        return ScanResult(
+            status="vision_failed",   # persisted generic failure; stage logged in worker
+            fen=None,
+            analysis=None,
+            error_message=scan.error_message or "Scan failed.",
+            stage="database",
+        )
+    return ScanResult(
+        status="invalid_input",
+        fen=None,
+        analysis=None,
+        error_message=scan.error_message or "Scan is not ready.",
+        stage="database",
+    )
+
+
+def _render_scan_detail(request, scan):
+    """Render detail with strict mutual exclusion: success XOR error output."""
+    scan_result = _scan_result_from_model(scan)
+    scan_id = scan.pk
+    logger.info(
+        "scan_detail scan_id=%s scan.status=%s scan.fen=%r scan.error_message=%r "
+        "scan_result.status=%s rendering_sanitized=%s",
+        scan_id,
+        scan.status,
+        scan.fen,
+        scan.error_message,
+        scan_result.status,
+        scan_result.status != "success",
+    )
+    _log_view_stage(scan_id, "start", result_status=scan_result.status)
+
+    if scan_result.status == "success":
+        render_scan = scan
+        grid = _fen_to_grid(scan.fen)
+    else:
+        # In-memory sanitized copy (DB untouched): render only the error,
+        # never FEN + error or stale evaluation/move output together.
+        render_scan = copy.copy(scan)
+        render_scan.fen = ""
+        render_scan.analysis = {}
+        render_scan.confidence = {}
+        render_scan.eval_cp = None
+        render_scan.mate_in = None
+        render_scan.best_move_san = ""
+        render_scan.best_move = ""
+        render_scan.evaluation = ""
+        render_scan.opening_name = ""
+        render_scan.eco_code = ""
+        render_scan.move_history = ""
+        render_scan.eval_history = []
+        render_scan.status = Scan.Status.FAILED
+        render_scan.error_message = scan_result.error_message or "Scan failed."
+        grid = [["" for _ in range(8)] for _ in range(8)]
+
+    context = _scan_detail_context(render_scan)
+    context.update(
+        {
+            "scan_result": scan_result,
+            "board": grid,
+            "grid": grid,
+            "fen_grid": grid,
+            "board_grid": grid,
+            "fen_board": grid,
+        }
+    )
+    logger.info(
+        "scan_detail rendered_scan scan_id=%s rendered_scan.status=%s "
+        "rendered_scan.fen=%r rendered_scan.error_message=%r template=scans/detail.html",
+        scan_id,
+        render_scan.status,
+        render_scan.fen,
+        render_scan.error_message,
+    )
+    _log_view_stage(scan_id, "success", result_status=scan_result.status)
+    return render(request, "scans/detail.html", context)
+
+
+def _log_view_stage(scan_id, phase, **fields):
+    extras = " ".join(f"{key}={value}" for key, value in fields.items())
+    logger.info(
+        "scan stage boundary scan_id=%s stage=view phase=%s%s",
+        scan_id,
+        phase,
+        (" " + extras) if extras else "",
+    )
 
 
 def _fen_to_grid(fen: str, size: int = 8) -> list[list[str]]:
@@ -140,6 +244,11 @@ def upload_scan(request):
     )
 
 
+def health(request):
+    """Lightweight liveness probe for Railway / monitoring."""
+    return JsonResponse({"status": "ok"})
+
+
 def home(request):
     if request.method == "POST":
         # The home page form posts here; reuse the upload pipeline.
@@ -152,12 +261,12 @@ def home(request):
 def detail(request, uuid):
     """Render the detail page for a scan, keyed by its UUID."""
     scan = get_object_or_404(Scan, uuid=uuid)
-    return render(request, "scans/detail.html", _scan_detail_context(scan))
+    return _render_scan_detail(request, scan)
 
 
 def scan_detail(request, pk):
     scan = get_object_or_404(Scan, pk=pk)
-    return render(request, "scans/detail.html", _scan_detail_context(scan))
+    return _render_scan_detail(request, scan)
 
 
 def history(request):

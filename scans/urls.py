@@ -4,6 +4,9 @@ from . import views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    # Liveness/readiness probe (GET /health + /health/).
+    path("health", views.health, name="health"),
+    path("health/", views.health, name="health_slash"),
     # Upload + process a scan (form on home posts to home; this is the named route).
     path("upload/", views.upload_scan, name="upload_scan"),
     # PGN import: upload a .pgn file, analyze its final position, redirect to detail.

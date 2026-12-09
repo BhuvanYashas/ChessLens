@@ -11,6 +11,7 @@ from celery import shared_task
 from PIL import Image, UnidentifiedImageError
 
 from .models import Scan
+from .scan_result import ScanResult, scan_failure, scan_success
 from .services.board_parser import parse_board
 from .services.engine import analyze_fen
 from .services.fen_builder import grid_to_fen
@@ -136,64 +137,182 @@ def fetch_opening_info(fen, moves=None):
     }
 
 
-@shared_task
-def process_scan_task(scan_id):
-    """Process an uploaded scan in the background.
+def _log_stage(scan_id, stage, phase, **fields):
+    """Stage-boundary logging for tracing which scan stage failed."""
+    extras = " ".join(f"{key}={value}" for key, value in fields.items())
+    logger.info(
+        "scan stage boundary scan_id=%s stage=%s phase=%s%s",
+        scan_id,
+        stage,
+        phase,
+        (" " + extras) if extras else "",
+    )
 
-    Fetch the `Scan` by id, run board parsing (OpenCV) + FEN building +
-    engine analysis (Stockfish) on its uploaded image, and update the
-    database: `fen`, `confidence`, `eval_cp`, `mate_in`, `best_move_san`
-    (+ `analysis`, `best_move`, `evaluation`, `status`, `error_message`).
+
+def _pipeline_failed(scan_id, status, stage, error_message):
+    _log_stage(scan_id, stage, "failed", result_status=status, error=error_message)
+    logger.exception(
+        "scan stage failed scan_id=%s stage=%s result_status=%s error=%s",
+        scan_id,
+        stage,
+        status,
+        error_message,
+    )
+    return scan_failure(status=status, stage=stage, error_message=error_message)
+
+
+def _run_scan_pipeline(scan) -> ScanResult:
+    """Run input validation -> vision -> FEN -> engine; return `ScanResult`.
+
+    On success, ``scan.confidence`` (saved separately, not part of
+    ``ScanResult``) receives JSON-safe perception output.
     """
-    scan = Scan.objects.get(pk=scan_id)
+    scan_id = scan.pk
 
+    # --- input validation -------------------------------------------------
+    _log_stage(scan_id, "input_validation", "start")
+    if not scan.image:
+        return _pipeline_failed(scan_id, "invalid_input", "input_validation", "No image file was uploaded for this scan.")
     try:
         _validate_scan_image(scan)
-        side_to_move = scan.side_to_move if scan.side_to_move in ("w", "b") else "w"
+    except Exception as exc:
+        msg = str(exc) or "The uploaded image could not be read. Please upload a valid PNG or JPG board photo."
+        return _pipeline_failed(scan_id, "vision_failed", "input_validation", msg)
+    _log_stage(scan_id, "input_validation", "success")
 
-        # Parse the uploaded image into a board grid (OpenCV).
+    side_to_move = scan.side_to_move if scan.side_to_move in ("w", "b") else "w"
+
+    # --- vision: image -> grid -------------------------------------------
+    _log_stage(scan_id, "vision", "start")
+    try:
         grid = parse_board(scan.image.path)
-        # Build a FEN from the parsed grid.
-        fen = grid_to_fen(grid)
-        # Respect the side-to-move selected by the user.
-        fen = _apply_side_to_move(fen, side_to_move)
+    except Exception as exc:
+        return _pipeline_failed(scan_id, "vision_failed", "vision", str(exc) or "Board image parsing failed.")
+    _log_stage(scan_id, "vision", "success", squares=len(grid) if hasattr(grid, "__len__") else None)
 
+    # --- FEN building -----------------------------------------------------
+    _log_stage(scan_id, "fen", "start")
+    try:
+        fen = grid_to_fen(grid)
+        fen = _apply_side_to_move(fen, side_to_move)
         # If parsing produced no pieces, fall back to the standard starting
         # position so the UI still renders an editable board.
         if not _fen_has_pieces(fen):
             logger.warning("parse_board returned no pieces for scan %s; using default start FEN", scan_id)
             fen = _apply_side_to_move(DEFAULT_START_FEN, side_to_move)
-
-        # Run engine analysis (Stockfish) on the resulting position.
-        analysis = analyze_fen(fen)
-
-        # Opening detection for the resulting FEN.
-        opening_info = fetch_opening_info(fen)
-        scan.opening_name = opening_info.get("opening_name") or ""
-        scan.eco_code = opening_info.get("eco_code") or ""
-
-        scan.fen = fen
-        scan.side_to_move = fen.split()[1] if len(fen.split()) > 1 else side_to_move
-        scan.confidence = _json_safe(grid)          # confidence JSON
-        scan.analysis = _json_safe(analysis)
-        scan.eval_cp = analysis.get("eval_cp")
-        scan.mate_in = analysis.get("mate_in")
-        scan.best_move_san = analysis.get("best_move_san") or ""
-        scan.best_move = scan.best_move_san or analysis.get("best_move") or ""
-        evaluation = analysis.get("evaluation")
-        scan.evaluation = "" if evaluation is None else str(evaluation)
-        scan.status = Scan.Status.PROCESSED
-        scan.error_message = ""
     except Exception as exc:
-        # Ensure the UI always has a usable FEN for manual editing.
-        if not _fen_has_pieces(scan.fen):
-            scan.fen = DEFAULT_START_FEN
-        scan.status = Scan.Status.FAILED
-        scan.error_message = str(exc)
-        logger.exception("process_scan_task failed for scan %s", scan_id)
+        return _pipeline_failed(scan_id, "vision_failed", "fen", str(exc) or "FEN construction failed.")
+    _log_stage(scan_id, "fen", "success", fen=fen)
 
-    scan.save()
-    return {"scan_id": scan.pk, "status": scan.status, "fen": scan.fen}
+    # --- engine -----------------------------------------------------------
+    _log_stage(scan_id, "engine", "start", depth=14)
+    try:
+        analysis = analyze_fen(fen)
+    except Exception as exc:
+        return _pipeline_failed(scan_id, "engine_failed", "engine", str(exc) or "Engine analysis failed.")
+    _log_stage(
+        scan_id,
+        "engine",
+        "success",
+        eval_cp=analysis.get("eval_cp"),
+        mate_in=analysis.get("mate_in"),
+        best_move_san=analysis.get("best_move_san"),
+    )
+
+    scan.confidence = _json_safe(grid)   # confidence JSON produced by vision
+    return scan_success(fen=fen, analysis=analysis, stage="engine")
+
+
+def _clear_scan_results(scan):
+    """Clear rendered success output; keep harmless persisted FEN for editing.
+
+    ``ScanResult`` failure output has ``fen=None``; ``_render_scan_detail``
+    enforces display mutual exclusion. Repo consumers can still see a
+    usable FEN in DB while ``status=failed``.
+    """
+    if not _fen_has_pieces(scan.fen):
+        scan.fen = DEFAULT_START_FEN
+    scan.analysis = {}
+    scan.confidence = {}
+    scan.eval_cp = None
+    scan.mate_in = None
+    scan.best_move_san = ""
+    scan.best_move = ""
+    scan.evaluation = ""
+    scan.opening_name = ""
+    scan.eco_code = ""
+    scan.eval_history = []          # don't render stale evaluation graphs
+    scan.error_message = scan.error_message or "Scan failed."
+    # `move_history` in DB is harmless; failed VIEW output is sanitized.
+
+
+def _apply_scan_result(scan, scan_result: ScanResult):
+    """Persist `ScanResult`; success XOR error output, never both."""
+    if scan_result.status != "success":
+        _clear_scan_results(scan)
+        scan.status = Scan.Status.FAILED
+        scan.error_message = scan_result.error_message or "Scan failed."
+        return
+
+    analysis = scan_result.analysis or {}
+    scan.fen = scan_result.fen or ""
+    scan.side_to_move = scan.fen.split()[1] if len(scan.fen.split()) > 1 else scan.side_to_move
+    scan.analysis = _json_safe(analysis)
+    scan.eval_cp = analysis.get("eval_cp")
+    scan.mate_in = analysis.get("mate_in")
+    scan.best_move_san = analysis.get("best_move_san") or ""
+    scan.best_move = scan.best_move_san or analysis.get("best_move") or ""
+    evaluation = analysis.get("evaluation")
+    scan.evaluation = "" if evaluation is None else str(evaluation)
+    scan.status = Scan.Status.PROCESSED
+    scan.error_message = ""
+
+
+@shared_task
+def process_scan_task(scan_id):
+    """Process an uploaded scan in the background.
+
+    `_run_scan_pipeline` returns a single `ScanResult`. `_apply_scan_result`
+    checks `status` FIRST. Success persists FEN + analysis + evaluation;
+    any non-success persists ONLY `error_message` + `status`, clearing FEN,
+    evaluation, confidence, analysis, history, and rendered-success fields.
+    """
+    scan = Scan.objects.get(pk=scan_id)
+    _log_stage(scan_id, "database", "start", operation="fetch")
+
+    try:
+        scan_result = _run_scan_pipeline(scan)
+        _apply_scan_result(scan, scan_result)
+
+        if scan_result.status == "success":
+            # Opening detection for the resulting FEN.
+            _log_stage(scan_id, "opening", "start")
+            try:
+                opening_info = fetch_opening_info(scan.fen)
+                scan.opening_name = opening_info.get("opening_name") or ""
+                scan.eco_code = opening_info.get("eco_code") or ""
+                _log_stage(scan_id, "opening", "success", eco_code=scan.eco_code)
+            except Exception as exc:
+                # Opening detection must not turn a good scan into FEN + error.
+                logger.exception("Opening detection failed for scan %s: %s", scan_id, exc)
+                scan.opening_name = scan.opening_name or ""
+                scan.eco_code = scan.eco_code or ""
+                _log_stage(scan_id, "opening", "failed", error=str(exc))
+
+        _log_stage(scan_id, "database", "start", operation="save")
+        scan.save()
+        _log_stage(scan_id, "database", "success", operation="save", result_status=scan_result.status)
+        return {"scan_id": scan.pk, "status": scan.status, "fen": scan.fen, "scan_result": scan_result.__dict__}
+    except Exception as exc:
+        # Last-resort safety net: never leave FEN + error rendered together.
+        msg = str(exc) or "Scan failed."
+        scan_result = scan_failure(status="engine_failed", stage="process_scan_task", error_message=msg)
+        _apply_scan_result(scan, scan_result)
+        logger.exception("process_scan_task failed for scan %s", scan_id)
+        _log_stage(scan_id, "database", "start", operation="save_failed_result")
+        scan.save()
+        _log_stage(scan_id, "database", "success", operation="save_failed_result")
+        return {"scan_id": scan.pk, "status": scan.status, "fen": scan.fen, "scan_result": scan_result.__dict__}
 
 
 # ---------------------------------------------------------------------------
